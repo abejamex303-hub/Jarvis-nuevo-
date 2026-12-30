@@ -23,46 +23,31 @@ private const val KEY_PREFER_SECONDARY = "prefer_secondary"
 
 enum class SecondaryProvider(
     val label: String,
+    val shortLabel: String,
     val defaultEndpoint: String,
     val defaultModel: String,
     val hint: String,
 ) {
-    DEEPSEEK(
-        label = "DeepSeek",
+    DEEPSEEK_FLASH(
+        label = "DeepSeek Flash",
+        shortLabel = "DeepSeek",
         defaultEndpoint = "https://api.deepseek.com/chat/completions",
         defaultModel = "deepseek-flash",
-        hint = "Claves en platform.deepseek.com",
+        hint = "Rápido y económico (recomendado) · Obtené tu clave en platform.deepseek.com",
     ),
-    GROQ(
-        label = "Groq",
-        defaultEndpoint = "https://api.groq.com/openai/v1/chat/completions",
-        defaultModel = "llama-3.3-70b-versatile",
-        hint = "Muy rápido y con cuota gratuita en console.groq.com",
-    ),
-    OPENROUTER(
-        label = "OpenRouter",
-        defaultEndpoint = "https://openrouter.ai/api/v1/chat/completions",
-        defaultModel = "meta-llama/llama-3.3-70b-instruct:free",
-        hint = "Modelos gratuitos y de pago en openrouter.ai",
-    ),
-    MISTRAL(
-        label = "Mistral",
-        defaultEndpoint = "https://api.mistral.ai/v1/chat/completions",
-        defaultModel = "mistral-small-latest",
-        hint = "Claves en console.mistral.ai",
-    ),
-    CUSTOM(
-        label = "Personalizado",
-        defaultEndpoint = "",
-        defaultModel = "",
-        hint = "Cualquier API HTTPS compatible con OpenAI (DeepSeek, Together, etc.)",
+    DEEPSEEK_PRO(
+        label = "DeepSeek V4 Pro",
+        shortLabel = "DeepSeek",
+        defaultEndpoint = "https://api.deepseek.com/chat/completions",
+        defaultModel = "deepseek-v4-pro",
+        hint = "Mayor profundidad editorial · Obtené tu clave en platform.deepseek.com",
     ),
 }
 
 data class SecondaryAiConfig(
-    val provider: SecondaryProvider = SecondaryProvider.DEEPSEEK,
-    val endpoint: String = SecondaryProvider.DEEPSEEK.defaultEndpoint,
-    val model: String = SecondaryProvider.DEEPSEEK.defaultModel,
+    val provider: SecondaryProvider = SecondaryProvider.DEEPSEEK_FLASH,
+    val endpoint: String = SecondaryProvider.DEEPSEEK_FLASH.defaultEndpoint,
+    val model: String = SecondaryProvider.DEEPSEEK_FLASH.defaultModel,
     val apiKey: String = "",
     val autoFallback: Boolean = true,
     val preferSecondary: Boolean = false,
@@ -77,14 +62,22 @@ class SecondaryAiStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(): SecondaryAiConfig {
-        val provider = runCatching {
-            SecondaryProvider.valueOf(prefs.getString(KEY_PROVIDER, SecondaryProvider.DEEPSEEK.name).orEmpty())
-        }.getOrDefault(SecondaryProvider.DEEPSEEK)
-        val endpoint = prefs.getString(KEY_ENDPOINT, provider.defaultEndpoint).orEmpty()
-        val model = prefs.getString(KEY_MODEL, provider.defaultModel).orEmpty()
-        val apiKey = prefs.getString(KEY_API_KEY, "").orEmpty()
+        val rawProvider = prefs.getString(KEY_PROVIDER, SecondaryProvider.DEEPSEEK_FLASH.name).orEmpty()
+        val parsed = runCatching { SecondaryProvider.valueOf(rawProvider) }.getOrNull()
+        val provider = parsed ?: SecondaryProvider.DEEPSEEK_FLASH
+        // Migrate away from retired providers or legacy model IDs to official DeepSeek defaults
+        val storedEndpoint = prefs.getString(KEY_ENDPOINT, provider.defaultEndpoint).orEmpty()
+        val storedModel = prefs.getString(KEY_MODEL, provider.defaultModel).orEmpty()
+        val isLegacyProvider = parsed == null
+        val endpoint = if (isLegacyProvider || storedEndpoint.isBlank()) provider.defaultEndpoint else storedEndpoint
+        val model = if (isLegacyProvider || storedModel.isBlank() || storedModel == "deepseek-chat") {
+            provider.defaultModel
+        } else {
+            storedModel
+        }
+        val apiKey = if (isLegacyProvider) "" else prefs.getString(KEY_API_KEY, "").orEmpty()
         val autoFallback = prefs.getBoolean(KEY_AUTO_FALLBACK, true)
-        val preferSecondary = prefs.getBoolean(KEY_PREFER_SECONDARY, false)
+        val preferSecondary = if (isLegacyProvider) false else prefs.getBoolean(KEY_PREFER_SECONDARY, false)
         return SecondaryAiConfig(
             provider = provider,
             endpoint = endpoint,
@@ -122,10 +115,10 @@ class SecondaryAiClient {
                 config = config,
                 systemPrompt = "Responde únicamente con: CONEXION_OK",
                 messages = listOf("user" to "Prueba de conexión."),
-                maxTokens = 32,
+                maxTokens = 256,
                 jsonMode = false,
             )
-            check(reply.isNotBlank()) { "El proveedor respondió vacío." }
+            check(reply.isNotBlank()) { "DeepSeek respondió vacío." }
             "Conectado con ${config.provider.label} (${config.model})."
         }
     }
@@ -137,15 +130,28 @@ class SecondaryAiClient {
         maxTokens: Int = 2048,
         jsonMode: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
-        val cleanUrl = config.endpoint.trim()
-        require(cleanUrl.startsWith("https://", ignoreCase = true)) {
-            "La URL del motor secundario debe empezar con https://."
+        val rawUrl = config.endpoint.trim().trimEnd('/')
+        val cleanUrl = when {
+            rawUrl.endsWith("/chat/completions", ignoreCase = true) -> rawUrl
+            rawUrl.equals("https://api.deepseek.com", ignoreCase = true) ||
+                rawUrl.equals("https://api.deepseek.com/v1", ignoreCase = true) ->
+                "$rawUrl/chat/completions"
+            else -> rawUrl
         }
-        require(config.apiKey.isNotBlank()) {
-            "Falta ingresar la clave API del motor secundario."
+        val cleanKey = config.apiKey
+            .trim()
+            .removePrefix("Bearer ")
+            .removePrefix("bearer ")
+            .replace(Regex("\\s+"), "")
+
+        require(cleanUrl.startsWith("https://", ignoreCase = true)) {
+            "La URL de DeepSeek debe empezar con https://."
+        }
+        require(cleanKey.isNotBlank()) {
+            "Falta ingresar tu clave API de DeepSeek."
         }
         require(config.model.isNotBlank()) {
-            "Falta indicar el nombre del modelo."
+            "Falta indicar el modelo de DeepSeek."
         }
 
         val jsonMessages = JSONArray()
@@ -161,10 +167,6 @@ class SecondaryAiClient {
             .put("messages", jsonMessages)
             .put("max_tokens", maxTokens)
             .put("temperature", if (jsonMode) 0.2 else 0.6)
-        // DeepSeek razona por defecto y eso consume max_tokens.
-        if (config.provider == SecondaryProvider.DEEPSEEK) {
-            payload.put("thinking", JSONObject().put("type", "disabled"))
-        }
         if (jsonMode) {
             payload.put("response_format", JSONObject().put("type", "json_object"))
         }
@@ -172,13 +174,10 @@ class SecondaryAiClient {
         val connection = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20_000
-            readTimeout = 45_000
+            readTimeout = 60_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            setRequestProperty("Authorization", "Bearer ${config.apiKey.trim()}")
-            if (config.provider == SecondaryProvider.OPENROUTER) {
-                setRequestProperty("X-Title", "JARVIS 4.0")
-            }
+            setRequestProperty("Authorization", "Bearer $cleanKey")
         }
 
         try {
@@ -194,23 +193,31 @@ class SecondaryAiClient {
             }.orEmpty()
 
             if (code !in 200..299) {
-                Log.e(TAG, "Secondary AI HTTP $code from ${config.provider.label}: $body")
+                Log.e(TAG, "DeepSeek HTTP $code (${config.model}): $body")
+                val apiDetail = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message")?.trim()
+                }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.replace(cleanKey, "[clave]")
+                    ?.take(120)
+                val suffix = if (apiDetail != null) " ($apiDetail)" else ""
                 val errMsg = when (code) {
-                    401, 403 -> "Clave API inválida o sin permisos en ${config.provider.label}."
-                    404 -> "Modelo o URL no encontrada en ${config.provider.label}."
-                    429 -> "Se alcanzó el límite temporal de ${config.provider.label}. Probá otro modelo o esperá un momento."
-                    else -> "El motor secundario (${config.provider.label}) devolvió un error (HTTP $code)."
+                    401, 403 -> "Clave API de DeepSeek inválida o sin permisos (HTTP $code)$suffix."
+                    402 -> "Saldo insuficiente en tu cuenta de DeepSeek. Revisá tu balance en platform.deepseek.com."
+                    404 -> "Modelo o URL no encontrada en DeepSeek (HTTP $code)$suffix."
+                    429 -> "Se alcanzó el límite temporal de DeepSeek. Esperá un momento e intentá de nuevo."
+                    else -> "DeepSeek devolvió un error (HTTP $code)$suffix."
                 }
                 error(errMsg)
             }
 
             val root = JSONObject(body)
             val choices = root.optJSONArray("choices")
-                ?: error("Respuesta inesperada del motor secundario.")
+                ?: error("Respuesta inesperada de DeepSeek.")
             val message = choices.optJSONObject(0)?.optJSONObject("message")
-                ?: error("El motor secundario no devolvió contenido.")
+                ?: error("DeepSeek no devolvió contenido.")
             val content = message.optString("content").trim()
-            check(content.isNotBlank()) { "El motor secundario devolvió un texto vacío." }
+            check(content.isNotBlank()) { "DeepSeek devolvió un texto vacío." }
             content
         } finally {
             connection.disconnect()

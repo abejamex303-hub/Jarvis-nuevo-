@@ -102,9 +102,9 @@ fun AiEngineDialog(
     }
     val bannerText = when {
         draft.isConfigured && draft.preferSecondary -> "PRIORIDAD: ${draft.provider.label.uppercase()}"
-        draft.isConfigured && draft.autoFallback && primaryAvailable -> "MODO DUAL: FIREBASE + ${draft.provider.label.uppercase()}"
+        draft.isConfigured && draft.autoFallback && primaryAvailable -> "MODO DUAL: FIREBASE + DEEPSEEK"
         draft.isConfigured && !primaryAvailable -> "ACTIVO: ${draft.provider.label.uppercase()}"
-        primaryAvailable -> "SOLO FIREBASE IA (SIN RESPALDO)"
+        primaryAvailable -> "SOLO FIREBASE IA (SIN DEEPSEEK)"
         else -> "SIN MOTOR DE IA ACTIVO"
     }
 
@@ -146,9 +146,9 @@ fun AiEngineDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            SectionEyebrow("MOTORES DE IA", accent = EditorialGold)
+                            SectionEyebrow("MOTOR SECUNDARIO", accent = EditorialGold)
                             Text(
-                                text = "Configurar motor secundario",
+                                text = "Configurar DeepSeek",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
@@ -194,12 +194,12 @@ fun AiEngineDialog(
                     }
 
                     Text(
-                        text = "Usá un proveedor compatible con OpenAI para seguir redactando si Firebase agota tokens o falla App Check en el APK instalado.",
+                        text = "Usá DeepSeek como respaldo automático para seguir redactando si Firebase agota tokens o falla App Check en el APK instalado.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    // Provider selector
+                    // DeepSeek model selector
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -208,15 +208,11 @@ fun AiEngineDialog(
                             FilterChip(
                                 selected = draft.provider == provider,
                                 onClick = {
-                                    draft = if (provider == SecondaryProvider.CUSTOM) {
-                                        draft.copy(provider = provider)
-                                    } else {
-                                        draft.copy(
-                                            provider = provider,
-                                            endpoint = provider.defaultEndpoint,
-                                            model = provider.defaultModel,
-                                        )
-                                    }
+                                    draft = draft.copy(
+                                        provider = provider,
+                                        endpoint = provider.defaultEndpoint,
+                                        model = provider.defaultModel,
+                                    )
                                 },
                                 label = { Text(provider.label) },
                                 colors = FilterChipDefaults.filterChipColors(
@@ -238,8 +234,8 @@ fun AiEngineDialog(
                     OutlinedTextField(
                         value = draft.endpoint,
                         onValueChange = { draft = draft.copy(endpoint = it) },
-                        label = { Text("URL HTTPS del endpoint") },
-                        placeholder = { Text("https://api.groq.com/openai/v1/chat/completions") },
+                        label = { Text("URL HTTPS de DeepSeek") },
+                        placeholder = { Text("https://api.deepseek.com/chat/completions") },
                         singleLine = true,
                         shape = CutCornerShape(8.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -252,8 +248,8 @@ fun AiEngineDialog(
                     OutlinedTextField(
                         value = draft.model,
                         onValueChange = { draft = draft.copy(model = it) },
-                        label = { Text("Modelo") },
-                        placeholder = { Text("llama-3.3-70b-versatile") },
+                        label = { Text("Modelo de DeepSeek") },
+                        placeholder = { Text("deepseek-flash") },
                         singleLine = true,
                         shape = CutCornerShape(8.dp),
                         modifier = Modifier
@@ -265,8 +261,8 @@ fun AiEngineDialog(
                     OutlinedTextField(
                         value = draft.apiKey,
                         onValueChange = { draft = draft.copy(apiKey = it) },
-                        label = { Text("Clave API (solo en tu teléfono)") },
-                        placeholder = { Text("Pega tu clave aquí") },
+                        label = { Text("Clave API de DeepSeek (sk-...)") },
+                        placeholder = { Text("Pega tu clave de DeepSeek") },
                         singleLine = true,
                         shape = CutCornerShape(8.dp),
                         leadingIcon = {
@@ -296,7 +292,7 @@ fun AiEngineDialog(
                     )
 
                     Text(
-                        text = "Tu clave se guarda únicamente de forma local en este dispositivo y no se sube a ningún servidor.",
+                        text = "Tu clave de DeepSeek se guarda únicamente de forma local en este dispositivo y no se sube a ningún servidor.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -309,12 +305,12 @@ fun AiEngineDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "Respaldo automático",
+                                text = "Respaldo automático con DeepSeek",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Si Firebase falla o agota tokens, cambia solo al motor secundario.",
+                                text = "Si Firebase falla o agota tokens, cambia solo a DeepSeek.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -334,12 +330,12 @@ fun AiEngineDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "Usar secundario por defecto",
+                                text = "Usar DeepSeek por defecto",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Prioriza siempre el motor secundario (sin búsqueda web en vivo).",
+                                text = "Prioriza siempre DeepSeek (sin búsqueda web en vivo).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -201,7 +201,7 @@ fun StudioIdeaTab(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "CONFIGURAR MOTOR SECUNDARIO",
+                                    text = "CONFIGURAR DEEPSEEK",
                                     color = ResearchCyan,
                                     style = MaterialTheme.typography.labelLarge,
                                 )

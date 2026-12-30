@@ -378,8 +378,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val primaryAvailable = isFirebaseInitialized(getApplication())
         val secondaryConfig = _uiState.value.secondaryConfig
         if (!primaryAvailable && !secondaryConfig.isConfigured) {
-            val msg = "Firebase no está incluido en este APK y no hay un motor secundario configurado. " +
-                "Tocá 'Configurar motor secundario' para usar Groq, OpenRouter, Mistral u otro proveedor HTTPS."
+            val msg = "Firebase no está incluido en este APK y DeepSeek no está configurado. " +
+                "Tocá 'Configurar DeepSeek' para ingresar tu clave API y continuar."
             _uiState.update {
                 it.copy(
                     pipeline = PipelineState(

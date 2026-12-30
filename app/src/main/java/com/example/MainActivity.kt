@@ -212,7 +212,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                         val primaryAvailable = remember(context) { isFirebaseInitialized(context) }
                         val engineBadge = when {
                             state.secondaryConfig.isConfigured && state.secondaryConfig.preferSecondary ->
-                                "IA · ${state.secondaryConfig.provider.label.uppercase()}"
+                                "IA · ${state.secondaryConfig.provider.shortLabel.uppercase()}"
                             state.secondaryConfig.isConfigured && state.secondaryConfig.autoFallback ->
                                 "IA · DUAL"
                             primaryAvailable -> "EN LÍNEA"
