@@ -23,6 +23,9 @@ import com.example.core.PdfTypesetter
 import com.example.core.PipelinePhase
 import com.example.core.PipelineState
 import com.example.core.Retrieval
+import com.example.core.SecondaryAiClient
+import com.example.core.SecondaryAiConfig
+import com.example.core.SecondaryAiStore
 import com.example.core.StudioStep
 import com.example.core.VoiceController
 import com.example.core.describeFirebaseError
@@ -63,12 +66,20 @@ data class AppUiState(
     val pdfPreviewBitmaps: List<Bitmap> = emptyList(),
     val previewPageIndex: Int = 0,
     val snackbarMessage: String? = null,
+    val secondaryConfig: SecondaryAiConfig = SecondaryAiConfig(),
+    val showAiEngineDialog: Boolean = false,
+    val testingSecondary: Boolean = false,
+    val secondaryTestStatus: String? = null,
+    val secondaryTestSuccess: Boolean? = null,
+    val lastUsedEngine: String = "Firebase IA",
 )
 
 class JarvisViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ManualRepository(application)
     private val libraryManager = LibraryManager(application)
-    private val aiEngine = JarvisAiEngine()
+    private val secondaryStore = SecondaryAiStore(application)
+    private val secondaryClient = SecondaryAiClient()
+    private val aiEngine = JarvisAiEngine(secondaryClient)
     private val voice = VoiceController(application)
 
     private var pipelineJob: Job? = null
@@ -80,6 +91,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     init {
         val loadedManuals = repository.loadManuals()
         val initialManual = loadedManuals.firstOrNull() ?: ManualProject()
+        val loadedSecondary = secondaryStore.load()
         val loadedChat = repository.loadChatHistory().ifEmpty {
             listOf(
                 ChatMessage(
@@ -88,6 +100,11 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 ),
             )
         }
+        val initialEngineLabel = if (loadedSecondary.isConfigured && loadedSecondary.preferSecondary) {
+            loadedSecondary.provider.label
+        } else {
+            "Firebase IA"
+        }
         _uiState.value = AppUiState(
             manuals = loadedManuals,
             activeManual = initialManual,
@@ -95,7 +112,110 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             useLibraryInChat = repository.isUseLibraryEnabled(),
             ttsEnabled = repository.isTtsEnabled(),
             chatMessages = loadedChat,
+            secondaryConfig = loadedSecondary,
+            lastUsedEngine = initialEngineLabel,
         )
+    }
+
+    fun openAiEngineDialog() {
+        _uiState.update {
+            it.copy(
+                showAiEngineDialog = true,
+                secondaryTestStatus = null,
+                secondaryTestSuccess = null,
+            )
+        }
+    }
+
+    fun closeAiEngineDialog() {
+        _uiState.update {
+            it.copy(
+                showAiEngineDialog = false,
+                testingSecondary = false,
+                secondaryTestStatus = null,
+                secondaryTestSuccess = null,
+            )
+        }
+    }
+
+    fun saveSecondaryConfig(config: SecondaryAiConfig) {
+        val normalized = config.copy(
+            endpoint = config.endpoint.trim(),
+            model = config.model.trim(),
+            apiKey = config.apiKey.trim(),
+            preferSecondary = config.preferSecondary && config.isConfigured,
+        )
+        secondaryStore.save(normalized)
+        val engineLabel = if (normalized.isConfigured && normalized.preferSecondary) {
+            normalized.provider.label
+        } else {
+            "Firebase IA"
+        }
+        val statusMsg = when {
+            normalized.isConfigured && normalized.preferSecondary ->
+                "Motor principal cambiado a ${normalized.provider.label}."
+            normalized.isConfigured && normalized.autoFallback ->
+                "Respaldo automático activado con ${normalized.provider.label}."
+            else ->
+                "Configuración de motores de IA guardada."
+        }
+        _uiState.update {
+            it.copy(
+                secondaryConfig = normalized,
+                lastUsedEngine = engineLabel,
+                showAiEngineDialog = false,
+                testingSecondary = false,
+                secondaryTestStatus = null,
+                secondaryTestSuccess = null,
+                snackbarMessage = statusMsg,
+            )
+        }
+    }
+
+    fun clearSecondaryKey() {
+        secondaryStore.clearKey()
+        val cleared = secondaryStore.load()
+        _uiState.update {
+            it.copy(
+                secondaryConfig = cleared,
+                lastUsedEngine = "Firebase IA",
+                secondaryTestStatus = "Clave eliminada del dispositivo.",
+                secondaryTestSuccess = null,
+            )
+        }
+    }
+
+    fun testSecondaryConfig(config: SecondaryAiConfig) {
+        if (_uiState.value.testingSecondary) return
+        _uiState.update {
+            it.copy(
+                testingSecondary = true,
+                secondaryTestStatus = "Probando conexión con ${config.provider.label}...",
+                secondaryTestSuccess = null,
+            )
+        }
+        viewModelScope.launch {
+            val result = secondaryClient.testConnection(config)
+            result.onSuccess { message ->
+                _uiState.update {
+                    it.copy(
+                        testingSecondary = false,
+                        secondaryTestStatus = message,
+                        secondaryTestSuccess = true,
+                    )
+                }
+            }.onFailure { err ->
+                val cleanMsg = err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo conectar con ${config.provider.label}."
+                _uiState.update {
+                    it.copy(
+                        testingSecondary = false,
+                        secondaryTestStatus = cleanMsg,
+                        secondaryTestSuccess = false,
+                    )
+                }
+            }
+        }
     }
 
     fun selectTab(tab: AppTab) {
@@ -255,15 +375,17 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (_uiState.value.pipeline.isRunning) return
-        if (!isFirebaseInitialized(getApplication())) {
-            val msg = "Firebase no está incluido en este APK (falta app/google-services.json al compilar). " +
-                "Tu Biblioteca local funciona sin Firebase, pero para investigar y redactar con IA agregá el secreto GOOGLE_SERVICES_JSON en GitHub y recompilá."
+        val primaryAvailable = isFirebaseInitialized(getApplication())
+        val secondaryConfig = _uiState.value.secondaryConfig
+        if (!primaryAvailable && !secondaryConfig.isConfigured) {
+            val msg = "Firebase no está incluido en este APK y no hay un motor secundario configurado. " +
+                "Tocá 'Configurar motor secundario' para usar Groq, OpenRouter, Mistral u otro proveedor HTTPS."
             _uiState.update {
                 it.copy(
                     pipeline = PipelineState(
                         isRunning = false,
                         phase = PipelinePhase.ERROR,
-                        statusTitle = "Firebase sin configurar en este APK",
+                        statusTitle = "Sin motor de IA disponible",
                         errorMessage = msg,
                     ),
                     snackbarMessage = msg,
@@ -295,11 +417,18 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 } else ""
 
+                val onEngineUsed: (String) -> Unit = { engine ->
+                    _uiState.update { it.copy(lastUsedEngine = engine) }
+                }
+
                 val research = aiEngine.researchTopic(
                     idea = current.idea,
                     audience = current.audience,
                     language = current.language,
                     libraryFragments = libFragments,
+                    secondaryConfig = secondaryConfig,
+                    isPrimaryAvailable = primaryAvailable,
+                    onEngineUsed = onEngineUsed,
                 )
 
                 var working = current.copy(
@@ -315,13 +444,23 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                             isRunning = true,
                             phase = PipelinePhase.OUTLINING,
                             statusTitle = "Diseñando índice editorial...",
-                            statusDetail = "${research.sources.size} fuentes encontradas · organizando capítulos",
+                            statusDetail = if (research.sources.isNotEmpty()) {
+                                "${research.sources.size} fuentes encontradas · organizando capítulos"
+                            } else {
+                                "Motor: ${it.lastUsedEngine} · organizando capítulos"
+                            },
                             progress = 0.22f,
                         ),
                     )
                 }
 
-                val outline = aiEngine.buildOutline(working, research.report)
+                val outline = aiEngine.buildOutline(
+                    project = working,
+                    researchReport = research.report,
+                    secondaryConfig = secondaryConfig,
+                    isPrimaryAvailable = primaryAvailable,
+                    onEngineUsed = onEngineUsed,
+                )
                 working = working.copy(
                     title = working.title.ifBlank { outline.title },
                     subtitle = outline.subtitle,
@@ -364,6 +503,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         chapterIndex = i,
                         researchReport = research.report,
                         libraryFragments = chFragments,
+                        secondaryConfig = secondaryConfig,
+                        isPrimaryAvailable = primaryAvailable,
+                        onEngineUsed = onEngineUsed,
                     ) { partial ->
                         _uiState.update { st ->
                             st.copy(pipeline = st.pipeline.copy(livePreview = partial))
@@ -401,6 +543,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         text = ch.body,
                         mode = EnhanceMode.CORREGIR,
                         language = working.language,
+                        secondaryConfig = secondaryConfig,
+                        isPrimaryAvailable = primaryAvailable,
+                        onEngineUsed = onEngineUsed,
                     )
                     // Keep edited version only if length stays sensible (safety guard from original Autor.kt)
                     if (polished.length in (ch.body.length * 7 / 10)..(ch.body.length * 13 / 10 + 120)) {
@@ -541,8 +686,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             showMessage("Este capítulo todavía está vacío.")
             return
         }
-        if (!isFirebaseInitialized(getApplication())) {
-            showMessage("La IA (Firebase) no está incluida en este APK. Agregá GOOGLE_SERVICES_JSON en GitHub y recompilá.")
+        val primaryAvailable = isFirebaseInitialized(getApplication())
+        val secondaryConfig = _uiState.value.secondaryConfig
+        if (!primaryAvailable && !secondaryConfig.isConfigured) {
+            showMessage("No hay un motor de IA disponible. Configurá un motor secundario en la cabecera.")
             return
         }
         viewModelScope.launch {
@@ -552,6 +699,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     text = ch.body,
                     mode = mode,
                     language = manual.language,
+                    secondaryConfig = secondaryConfig,
+                    isPrimaryAvailable = primaryAvailable,
+                    onEngineUsed = { engine -> _uiState.update { it.copy(lastUsedEngine = engine) } },
                 )
                 val list = manual.chapters.toMutableList()
                 list[index] = ch.copy(
@@ -565,7 +715,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chapter enhance failed", e)
-                showMessage("Error al mejorar capítulo: ${describeFirebaseError(e, "No se pudo conectar con Gemini.")}")
+                showMessage("Error al mejorar capítulo: ${describeFirebaseError(e, "No se pudo conectar con el motor de IA.")}")
             } finally {
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
@@ -576,8 +726,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val manual = _uiState.value.activeManual
         if (index !in manual.chapters.indices) return
         val ch = manual.chapters[index]
-        if (!isFirebaseInitialized(getApplication())) {
-            showMessage("La IA (Firebase) no está incluida en este APK. Agregá GOOGLE_SERVICES_JSON en GitHub y recompilá.")
+        val primaryAvailable = isFirebaseInitialized(getApplication())
+        val secondaryConfig = _uiState.value.secondaryConfig
+        if (!primaryAvailable && !secondaryConfig.isConfigured) {
+            showMessage("No hay un motor de IA disponible. Configurá un motor secundario en la cabecera.")
             return
         }
         viewModelScope.launch {
@@ -594,6 +746,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     chapterIndex = index,
                     researchReport = manual.researchSummary,
                     libraryFragments = libFragments,
+                    secondaryConfig = secondaryConfig,
+                    isPrimaryAvailable = primaryAvailable,
+                    onEngineUsed = { engine -> _uiState.update { it.copy(lastUsedEngine = engine) } },
                 ) {}
                 val list = manual.chapters.toMutableList()
                 list[index] = ch.copy(
@@ -607,7 +762,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chapter regeneration failed", e)
-                showMessage("No se pudo regenerar: ${describeFirebaseError(e, "No se pudo conectar con Gemini.")}")
+                showMessage("No se pudo regenerar: ${describeFirebaseError(e, "No se pudo conectar con el motor de IA.")}")
             } finally {
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
@@ -821,8 +976,11 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun sendChatMessage(rawPrompt: String) {
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty() || _uiState.value.chatBusy) return
-        if (!isFirebaseInitialized(getApplication())) {
-            showMessage("Firebase no está incluido en este APK (falta app/google-services.json al compilar). Agregá el secreto GOOGLE_SERVICES_JSON en GitHub y recompilá.")
+        val primaryAvailable = isFirebaseInitialized(getApplication())
+        val secondaryConfig = _uiState.value.secondaryConfig
+        if (!primaryAvailable && !secondaryConfig.isConfigured) {
+            showMessage("No hay un motor de IA disponible. Tocá el ícono de ajustes para configurar un motor secundario.")
+            openAiEngineDialog()
             return
         }
         val historySnapshot = _uiState.value.chatMessages
@@ -839,6 +997,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         chatJob = viewModelScope.launch {
+            var usedEngine = _uiState.value.lastUsedEngine
             try {
                 val (libText, consultedBooks) = if (_uiState.value.useLibraryInChat) {
                     withContext(Dispatchers.IO) {
@@ -853,6 +1012,17 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     history = historySnapshot,
                     prompt = prompt,
                     libraryFragments = libText,
+                    secondaryConfig = secondaryConfig,
+                    isPrimaryAvailable = primaryAvailable,
+                    onEngineUsed = { engine ->
+                        usedEngine = engine
+                        _uiState.update {
+                            it.copy(
+                                lastUsedEngine = engine,
+                                chatStatus = "RESPONDIENDO VÍA ${engine.uppercase()}...",
+                            )
+                        }
+                    },
                 ) { partial ->
                     _uiState.update { state ->
                         state.copy(
@@ -872,7 +1042,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     state.copy(
                         chatMessages = updated,
                         chatBusy = false,
-                        chatStatus = "MENTE MAESTRA EN LÍNEA",
+                        chatStatus = "ACTIVO · ${usedEngine.uppercase()}",
                     )
                 }
                 if (_uiState.value.ttsEnabled) voice.speak(finalReply)
@@ -888,7 +1058,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chat error", e)
-                val errMsg = describeFirebaseError(e, "No pude conectar con Gemini.")
+                val errMsg = describeFirebaseError(e, "No pude conectar con el motor de IA.")
                 _uiState.update { state ->
                     val updated = state.chatMessages.map { m ->
                         if (m.id == placeholderId) m.copy(text = "Error: $errMsg") else m

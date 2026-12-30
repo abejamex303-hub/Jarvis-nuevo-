@@ -55,6 +55,7 @@ fun StudioScreen(
     onUseLibraryChange: (Boolean) -> Unit,
     onStartAutonomous: () -> Unit,
     onStopPipeline: () -> Unit,
+    onOpenAiSettings: () -> Unit = {},
     onSelectChapter: (Int) -> Unit,
     onUpdateChapter: (Int, String, String) -> Unit,
     onAddChapter: () -> Unit,
@@ -172,6 +173,7 @@ fun StudioScreen(
                     onUseLibraryChange = onUseLibraryChange,
                     onStartAutonomous = onStartAutonomous,
                     onStopPipeline = onStopPipeline,
+                    onOpenAiSettings = onOpenAiSettings,
                 )
                 StudioStep.DRAFT -> StudioDraftTab(
                     manual = state.activeManual,

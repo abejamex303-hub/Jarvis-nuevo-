@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -88,6 +89,7 @@ fun JarvisChatScreen(
     onStopAll: () -> Unit,
     onToggleTts: () -> Unit,
     onToggleLibrary: () -> Unit,
+    onOpenAiSettings: () -> Unit = {},
     onClearChat: () -> Unit,
     onCreateManualFromIdea: (String) -> Unit,
     onCopiedNotice: (String) -> Unit,
@@ -157,15 +159,28 @@ fun JarvisChatScreen(
                         }
                         OjoVigilante(
                             isActive = chatBusy || isListening,
-                            modifier = Modifier.size(width = 148.dp, height = 56.dp),
+                            modifier = Modifier.size(width = 132.dp, height = 52.dp),
                         )
-                        IconButton(onClick = onClearChat) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteSweep,
-                                contentDescription = stringResource(R.string.cd_clear_chat),
-                                tint = OverlordCrimson,
-                                modifier = Modifier.size(20.dp),
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onOpenAiSettings,
+                                modifier = Modifier.testTag("chat_ai_settings_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Configurar motores de IA",
+                                    tint = EditorialGold,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            IconButton(onClick = onClearChat) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteSweep,
+                                    contentDescription = stringResource(R.string.cd_clear_chat),
+                                    tint = OverlordCrimson,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                     Text(

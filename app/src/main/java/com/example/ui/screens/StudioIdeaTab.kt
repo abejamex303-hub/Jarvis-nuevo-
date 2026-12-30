@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -74,6 +75,7 @@ fun StudioIdeaTab(
     onUseLibraryChange: (Boolean) -> Unit,
     onStartAutonomous: () -> Unit,
     onStopPipeline: () -> Unit,
+    onOpenAiSettings: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -178,6 +180,29 @@ fun StudioIdeaTab(
                                 Text(
                                     text = "DETENER Y GUARDAR AVANCE",
                                     color = OverlordCrimson,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        } else if (pipeline.phase == PipelinePhase.ERROR) {
+                            OutlinedButton(
+                                onClick = onOpenAiSettings,
+                                border = BorderStroke(1.dp, ResearchCyan),
+                                shape = CutCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("studio_open_ai_settings_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = null,
+                                    tint = ResearchCyan,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "CONFIGURAR MOTOR SECUNDARIO",
+                                    color = ResearchCyan,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }

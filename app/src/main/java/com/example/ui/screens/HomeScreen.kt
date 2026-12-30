@@ -31,11 +31,13 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,10 @@ private val StarterIdeas = listOf(
 fun HomeScreen(
     manuals: List<ManualProject>,
     libraryCount: Int,
+    activeEngineBadge: String = "EN LÍNEA",
+    engineUsesSecondary: Boolean = false,
+    primaryAvailable: Boolean = true,
+    onOpenAiSettings: () -> Unit = {},
     onCreateManual: (String) -> Unit,
     onOpenManual: (ManualProject) -> Unit,
     onDuplicateManual: (ManualProject) -> Unit,
@@ -125,26 +131,43 @@ fun HomeScreen(
                             )
                         }
                     }
+                    val badgeColor = when {
+                        engineUsesSecondary -> ResearchCyan
+                        primaryAvailable -> ApprovedLime
+                        else -> OverlordCrimson
+                    }
                     Surface(
                         shape = CutCornerShape(5.dp),
-                        color = ApprovedLime.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, ApprovedLime.copy(alpha = 0.48f)),
+                        color = badgeColor.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.48f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CutCornerShape(5.dp))
+                            .clickable { onOpenAiSettings() }
+                            .testTag("open_ai_settings_badge"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CutCornerShape(2.dp))
-                                    .background(ApprovedLime),
+                                    .background(badgeColor),
                             )
                             Text(
-                                text = "EN LÍNEA",
+                                text = activeEngineBadge,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ApprovedLime,
+                                color = badgeColor,
+                                maxLines = 1,
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Configurar motores de IA",
+                                tint = badgeColor,
+                                modifier = Modifier.size(13.dp),
                             )
                         }
                     }

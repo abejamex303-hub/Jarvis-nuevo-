@@ -67,7 +67,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.AppTab
 import com.example.core.BookText
 import com.example.core.configureAppCheck
+import com.example.core.isFirebaseInitialized
 import com.example.ui.JarvisViewModel
+import com.example.ui.components.AiEngineDialog
 import com.example.ui.components.AmbientEditorialBackdrop
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JarvisChatScreen
@@ -207,11 +209,27 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                             }
                         }
 
+                        val primaryAvailable = remember(context) { isFirebaseInitialized(context) }
+                        val engineBadge = when {
+                            state.secondaryConfig.isConfigured && state.secondaryConfig.preferSecondary ->
+                                "IA · ${state.secondaryConfig.provider.label.uppercase()}"
+                            state.secondaryConfig.isConfigured && state.secondaryConfig.autoFallback ->
+                                "IA · DUAL"
+                            primaryAvailable -> "EN LÍNEA"
+                            else -> "CONFIG. IA"
+                        }
+                        val engineUsesSecondary = state.secondaryConfig.isConfigured &&
+                            (state.secondaryConfig.preferSecondary || state.secondaryConfig.autoFallback)
+
                         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                             when (state.activeTab) {
                                 AppTab.MANUALS -> HomeScreen(
                                     manuals = state.manuals,
                                     libraryCount = state.libraryBooks.size,
+                                    activeEngineBadge = engineBadge,
+                                    engineUsesSecondary = engineUsesSecondary,
+                                    primaryAvailable = primaryAvailable,
+                                    onOpenAiSettings = { vm.openAiEngineDialog() },
                                     onCreateManual = { vm.startNewManual(it) },
                                     onOpenManual = { vm.openManual(it) },
                                     onDuplicateManual = { vm.duplicateManual(it) },
@@ -231,6 +249,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                     onUseLibraryChange = { vm.updateManualUseLibrary(it) },
                                     onStartAutonomous = { vm.startAutonomousManual() },
                                     onStopPipeline = { vm.stopPipeline() },
+                                    onOpenAiSettings = { vm.openAiEngineDialog() },
                                     onSelectChapter = { vm.selectChapter(it) },
                                     onUpdateChapter = { i, t, b -> vm.updateChapterContent(i, t, b) },
                                     onAddChapter = { vm.addEmptyChapter() },
@@ -266,6 +285,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                     onStopAll = { vm.stopVoiceAndChat() },
                                     onToggleTts = { vm.toggleTts() },
                                     onToggleLibrary = { vm.toggleUseLibraryInChat() },
+                                    onOpenAiSettings = { vm.openAiEngineDialog() },
                                     onClearChat = { vm.clearChat() },
                                     onCreateManualFromIdea = { vm.startNewManual(it) },
                                     onCopiedNotice = { vm.showMessage(it) },
@@ -302,6 +322,19 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                    if (state.showAiEngineDialog) {
+                        AiEngineDialog(
+                            initialConfig = state.secondaryConfig,
+                            primaryAvailable = remember(context) { isFirebaseInitialized(context) },
+                            testing = state.testingSecondary,
+                            testStatus = state.secondaryTestStatus,
+                            testSuccess = state.secondaryTestSuccess,
+                            onDismiss = { vm.closeAiEngineDialog() },
+                            onTest = { vm.testSecondaryConfig(it) },
+                            onSave = { vm.saveSecondaryConfig(it) },
+                            onClearKey = { vm.clearSecondaryKey() },
                         )
                     }
                 }
