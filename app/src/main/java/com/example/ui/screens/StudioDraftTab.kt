@@ -21,8 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
@@ -195,7 +194,7 @@ fun StudioDraftTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(7.dp)
-                                .clip(RoundedCornerShape(999.dp)),
+                                .clip(CutCornerShape(2.dp)),
                         )
                     }
                     FlowRow(
@@ -224,8 +223,8 @@ fun StudioDraftTab(
                         text = "APROBAR Y MAQUETAR MANUAL",
                         icon = Icons.Outlined.PictureAsPdf,
                         enabled = manual.chapters.any { it.body.isNotBlank() },
-                        colors = listOf(Color(0xFFA8F06A), ApprovedLime, Color(0xFF66C22E)),
-                        contentColor = Color(0xFF0E1D04),
+                        colors = listOf(Color(0xFF6EF5C8), ApprovedLime, Color(0xFF159E70)),
+                        contentColor = Color(0xFF021A12),
                         onClick = onApproveAllAndTypeset,
                         modifier = Modifier.testTag("approve_and_typeset_button"),
                     )
@@ -266,7 +265,7 @@ fun StudioDraftTab(
                                 Box(
                                     modifier = Modifier
                                         .size(7.dp)
-                                        .clip(CircleShape)
+                                        .clip(CutCornerShape(2.dp))
                                         .background(color),
                                 )
                             }
@@ -279,7 +278,7 @@ fun StudioDraftTab(
                 }
                 OutlinedButton(
                     onClick = onAddChapter,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = CutCornerShape(8.dp),
                     modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -344,7 +343,7 @@ fun StudioDraftTab(
                             onValueChange = { onUpdateChapter(safeIndex, it, chapter.body) },
                             label = { Text("Título del capítulo") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
@@ -353,7 +352,7 @@ fun StudioDraftTab(
                             label = { Text("Contenido (##, -, 1., > TIP:, > IMPORTANTE:)") },
                             minLines = 10,
                             maxLines = 30,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 240.dp),
@@ -366,7 +365,7 @@ fun StudioDraftTab(
                         )
                         if (chapter.objective.isNotBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = CutCornerShape(8.dp),
                                 color = ResearchCyan.copy(alpha = 0.08f),
                                 border = BorderStroke(0.75.dp, ResearchCyan.copy(alpha = 0.3f)),
                             ) {
@@ -415,7 +414,7 @@ fun StudioDraftTab(
                                 onClick = { onEnhanceChapter(safeIndex, mode) },
                                 enabled = !isBusy && chapter.body.isNotBlank(),
                                 border = BorderStroke(1.dp, SurfaceOutline),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = CutCornerShape(8.dp),
                                 modifier = Modifier.height(48.dp),
                             ) {
                                 Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -427,7 +426,7 @@ fun StudioDraftTab(
                             onClick = { onRegenerateChapter(safeIndex) },
                             enabled = !isBusy,
                             border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier.height(48.dp),
                         ) {
                             Icon(
@@ -460,7 +459,7 @@ fun StudioDraftTab(
                             1.dp,
                             if (chapter.status == ChapterStatus.APPROVED) ApprovedLime else SurfaceOutline,
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CutCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
@@ -505,7 +504,7 @@ fun StudioDraftTab(
                                 val q = manual.displayTitle
                                 onOpenUrl("https://scholar.google.com/scholar?q=" + android.net.Uri.encode(q), null)
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
@@ -519,7 +518,7 @@ fun StudioDraftTab(
                                 val q = "${manual.displayTitle} (site:gob.mx OR site:unam.mx OR site:inegi.org.mx OR site:scielo.org.mx)"
                                 onOpenUrl("https://www.google.com/search?q=" + android.net.Uri.encode(q), null)
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
@@ -532,7 +531,7 @@ fun StudioDraftTab(
 
                     manual.sources.forEach { src ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CutCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
                             border = BorderStroke(1.dp, SurfaceOutline),
                             modifier = Modifier
@@ -547,7 +546,7 @@ fun StudioDraftTab(
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(CutCornerShape(8.dp))
                                         .background(ResearchCyan.copy(alpha = 0.14f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -590,7 +589,7 @@ fun StudioDraftTab(
                         onValueChange = { newSourceTitle = it },
                         label = { Text("Agregar fuente (nombre / institución)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CutCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -598,7 +597,7 @@ fun StudioDraftTab(
                         onValueChange = { newSourceUrl = it },
                         label = { Text("URL (https://...)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CutCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextButton(

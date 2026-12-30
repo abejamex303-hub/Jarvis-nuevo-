@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,15 +92,16 @@ fun StudioScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
+                val containerShape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 3.dp, bottomStart = 3.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(SurfaceCardSolid.copy(alpha = 0.9f))
+                        .clip(containerShape)
+                        .background(SurfaceCardSolid.copy(alpha = 0.94f))
                         .border(
                             1.dp,
                             Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
-                            RoundedCornerShape(18.dp),
+                            containerShape,
                         )
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -115,7 +115,7 @@ fun StudioScreen(
                             targetValue = if (selected) EditorialGoldOn else MaterialTheme.colorScheme.onSurfaceVariant,
                             label = "step_text",
                         )
-                        val pillShape = RoundedCornerShape(14.dp)
+                        val pillShape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp, topEnd = 2.dp, bottomStart = 2.dp)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -140,7 +140,7 @@ fun StudioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(6.dp)
-                                            .clip(CircleShape)
+                                            .clip(CutCornerShape(1.dp))
                                             .background(ApprovedLime),
                                     )
                                 }

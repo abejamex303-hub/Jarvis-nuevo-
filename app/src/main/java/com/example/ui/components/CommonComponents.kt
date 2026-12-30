@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -30,10 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -55,10 +57,11 @@ import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.ResearchCyanContainer
 import com.example.ui.theme.SurfaceCard
 import com.example.ui.theme.SurfaceCardElevated
+import com.example.ui.theme.SurfaceOutlineBright
 import com.example.ui.theme.VerifyAmber
 import com.example.ui.theme.VerifyAmberContainer
 
-/** Full-screen atmospheric obsidian violet backdrop with soft ambient glows and hairline editorial grid. */
+/** Full-screen dark carbon-steel backdrop with crimson reactor aura, diagonal armor seams, and tactical scanlines. */
 @Composable
 fun AmbientEditorialBackdrop(
     modifier: Modifier = Modifier,
@@ -69,48 +72,65 @@ fun AmbientEditorialBackdrop(
             .fillMaxSize()
             .background(ObsidianCanvas)
             .drawBehind {
-                // Soft violet halo top-left
+                // Cold gunmetal spotlight top-left
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowViolet, Color.Transparent),
-                        center = Offset(size.width * 0.12f, size.height * 0.06f),
-                        radius = size.width * 0.85f,
+                        center = Offset(size.width * 0.14f, size.height * 0.08f),
+                        radius = size.width * 0.88f,
                     ),
-                    radius = size.width * 0.85f,
-                    center = Offset(size.width * 0.12f, size.height * 0.06f),
+                    radius = size.width * 0.88f,
+                    center = Offset(size.width * 0.14f, size.height * 0.08f),
                 )
-                // Warm crimson nebula top-right
+                // Crimson reactor aura upper-right
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowCrimson, Color.Transparent),
-                        center = Offset(size.width * 0.92f, size.height * 0.18f),
-                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.90f, size.height * 0.16f),
+                        radius = size.width * 0.72f,
                     ),
-                    radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.92f, size.height * 0.18f),
+                    radius = size.width * 0.72f,
+                    center = Offset(size.width * 0.90f, size.height * 0.16f),
                 )
-                // Deep cyan undertone lower-right
+                // Subtle steel-cyan sensor wash bottom-left
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowCyan, Color.Transparent),
-                        center = Offset(size.width * 0.78f, size.height * 0.86f),
-                        radius = size.width * 0.75f,
+                        center = Offset(size.width * 0.15f, size.height * 0.88f),
+                        radius = size.width * 0.72f,
                     ),
-                    radius = size.width * 0.75f,
-                    center = Offset(size.width * 0.78f, size.height * 0.86f),
+                    radius = size.width * 0.72f,
+                    center = Offset(size.width * 0.15f, size.height * 0.88f),
                 )
-                // Whisper-subtle vertical editorial margin hairlines
-                val gridColor = Color.White.copy(alpha = 0.024f)
-                val step = 52.dp.toPx()
-                var x = step
+                // Faint horizontal HUD scanlines
+                val scanColor = Color.White.copy(alpha = 0.018f)
+                val scanStep = 6.dp.toPx()
+                var y = 0f
+                while (y < size.height) {
+                    drawLine(scanColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += scanStep
+                }
+                // Angular diagonal armor seam lines
+                val seamColor = Color.White.copy(alpha = 0.035f)
+                drawLine(
+                    color = seamColor,
+                    start = Offset(0f, size.height * 0.24f),
+                    end = Offset(size.width * 0.36f, 0f),
+                    strokeWidth = 1.4f,
+                )
+                drawLine(
+                    color = EditorialGold.copy(alpha = 0.08f),
+                    start = Offset(size.width * 0.68f, size.height),
+                    end = Offset(size.width, size.height * 0.72f),
+                    strokeWidth = 1.6f,
+                )
+                // Faint vertical telemetry columns
+                val colColor = Color.White.copy(alpha = 0.022f)
+                val colStep = 64.dp.toPx()
+                var x = colStep
                 while (x < size.width) {
-                    drawLine(
-                        color = gridColor,
-                        start = Offset(x, 0f),
-                        end = Offset(x, size.height),
-                        strokeWidth = 0.8f,
-                    )
-                    x += step
+                    drawLine(colColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.8f)
+                    x += colStep
                 }
             },
     ) {
@@ -127,49 +147,65 @@ fun StatusBadge(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
+        shape = CutCornerShape(4.dp),
         color = containerColor,
-        border = BorderStroke(0.75.dp, contentColor.copy(alpha = 0.35f)),
+        border = BorderStroke(0.8.dp, contentColor.copy(alpha = 0.5f)),
     ) {
         Text(
             text = text,
             color = contentColor,
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
         )
     }
 }
 
-/** Glassmorphic editorial panel with top-lit gradient hairline border. */
+/** Beveled chamfered titanium armor panel with steel-to-crimson rim and subtle corner targeting ticks. */
 @Composable
 fun EditorialCard(
     modifier: Modifier = Modifier,
     borderColor: Color? = null,
     containerColor: Color = SurfaceCard,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 14.dp,
+    showBrackets: Boolean = borderColor != null,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val cut = cornerRadius.coerceAtMost(16.dp)
+    val shape = CutCornerShape(topStart = cut, bottomEnd = cut, topEnd = 3.dp, bottomStart = 3.dp)
     val strokeBrush = if (borderColor != null) {
-        Brush.verticalGradient(
-            listOf(borderColor.copy(alpha = 0.85f), borderColor.copy(alpha = 0.35f)),
+        Brush.linearGradient(
+            listOf(borderColor.copy(alpha = 0.9f), borderColor.copy(alpha = 0.28f), borderColor.copy(alpha = 0.7f)),
         )
     } else {
         Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade))
     }
     val fillBrush = Brush.verticalGradient(
         listOf(
-            SurfaceCardElevated.copy(alpha = 0.82f),
-            containerColor.copy(alpha = 0.90f),
+            SurfaceCardElevated.copy(alpha = 0.88f),
+            containerColor.copy(alpha = 0.94f),
         ),
     )
+    val bracketColor = borderColor ?: SurfaceOutlineBright.copy(alpha = 0.45f)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(fillBrush)
-            .border(width = 1.dp, brush = strokeBrush, shape = shape),
+            .border(width = 1.dp, brush = strokeBrush, shape = shape)
+            .drawWithContent {
+                drawContent()
+                if (showBrackets) {
+                    val len = 10.dp.toPx()
+                    val strokeW = 2.dp.toPx()
+                    // Top-right crisp L-bracket
+                    drawLine(bracketColor, Offset(size.width - len, 2f), Offset(size.width - 2f, 2f), strokeW)
+                    drawLine(bracketColor, Offset(size.width - 2f, 2f), Offset(size.width - 2f, len), strokeW)
+                    // Bottom-left crisp L-bracket
+                    drawLine(bracketColor, Offset(2f, size.height - len), Offset(2f, size.height - 2f), strokeW)
+                    drawLine(bracketColor, Offset(2f, size.height - 2f), Offset(len, size.height - 2f), strokeW)
+                }
+            },
     ) {
         content()
     }
@@ -191,12 +227,21 @@ fun SectionEyebrow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Slanted mecha chevron marker
             Box(
                 modifier = Modifier
-                    .width(3.dp)
+                    .width(8.dp)
                     .height(14.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(accent),
+                    .drawBehind {
+                        val path = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(size.width * 0.58f, 0f)
+                            lineTo(size.width, size.height)
+                            lineTo(size.width * 0.42f, size.height)
+                            close()
+                        }
+                        drawPath(path, color = accent)
+                    },
             )
             Text(
                 text = text,
@@ -214,7 +259,7 @@ fun SectionEyebrow(
     }
 }
 
-/** High-impact gold gradient CTA button with crisp shadow elevation. */
+/** High-energy chamfered crimson plasma CTA button with steel highlight edge and reactor glow shadow. */
 @Composable
 fun GradientPrimaryButton(
     text: String,
@@ -225,15 +270,13 @@ fun GradientPrimaryButton(
     colors: List<Color> = listOf(EditorialGoldBright, EditorialGold, EditorialGoldDeep),
     contentColor: Color = EditorialGoldOn,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 3.dp, bottomStart = 3.dp)
     val bgBrush = if (enabled) {
         Brush.horizontalGradient(colors)
     } else {
-        Brush.horizontalGradient(
-            listOf(Color(0xFF3E334D), Color(0xFF342A42)),
-        )
+        Brush.horizontalGradient(listOf(Color(0xFF232936), Color(0xFF1A1F2B)))
     }
-    val fgColor = if (enabled) contentColor else Color(0xFF9185A6)
+    val fgColor = if (enabled) contentColor else Color(0xFF6B768C)
 
     Box(
         modifier = modifier
@@ -242,10 +285,10 @@ fun GradientPrimaryButton(
             .then(
                 if (enabled) {
                     Modifier.shadow(
-                        elevation = 10.dp,
+                        elevation = 12.dp,
                         shape = shape,
-                        ambientColor = colors.last().copy(alpha = 0.45f),
-                        spotColor = colors.last().copy(alpha = 0.45f),
+                        ambientColor = colors.first().copy(alpha = 0.55f),
+                        spotColor = colors.first().copy(alpha = 0.55f),
                     )
                 } else {
                     Modifier
@@ -253,6 +296,11 @@ fun GradientPrimaryButton(
             )
             .clip(shape)
             .background(bgBrush)
+            .border(
+                width = 0.9.dp,
+                color = if (enabled) Color.White.copy(alpha = 0.35f) else Color(0xFF333C4F),
+                shape = shape,
+            )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -279,7 +327,7 @@ fun GradientPrimaryButton(
     }
 }
 
-/** Miniature vertical book-cover thumbnail used on the Home shelf and Library vault. */
+/** Miniature armored datapad / dossier cover thumbnail for the shelf and vault. */
 @Composable
 fun BookCoverThumbnail(
     coverColor: Color,
@@ -287,7 +335,7 @@ fun BookCoverThumbnail(
     modifier: Modifier = Modifier,
     badgeText: String? = null,
 ) {
-    val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 10.dp, bottomEnd = 10.dp)
+    val shape = CutCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = 9.dp, bottomEnd = 4.dp)
     Box(
         modifier = modifier
             .size(width = 50.dp, height = 68.dp)
@@ -295,29 +343,29 @@ fun BookCoverThumbnail(
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(coverColor.copy(alpha = 0.98f), coverColor.copy(alpha = 0.78f)),
+                    listOf(coverColor.copy(alpha = 0.98f), ObsidianCanvas.copy(alpha = 0.95f)),
                 ),
             )
-            .border(0.8.dp, Color.White.copy(alpha = 0.16f), shape),
+            .border(0.9.dp, accentColor.copy(alpha = 0.45f), shape),
     ) {
-        // Spine stripe
+        // Vertical glowing energy spine
         Box(
             modifier = Modifier
-                .width(6.dp)
+                .width(5.dp)
                 .fillMaxHeight()
                 .background(accentColor),
         )
-        // Subtle page-edge sheen on the right
+        // Brushed steel right rim
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(2.dp)
+                .width(1.5.dp)
                 .fillMaxHeight()
-                .background(Color.White.copy(alpha = 0.22f)),
+                .background(Color.White.copy(alpha = 0.2f)),
         )
         Column(
             modifier = Modifier
-                .padding(start = 11.dp, top = 11.dp, end = 6.dp, bottom = 8.dp)
+                .padding(start = 10.dp, top = 11.dp, end = 6.dp, bottom = 8.dp)
                 .fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -326,22 +374,20 @@ fun BookCoverThumbnail(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
                         .background(Color.White.copy(alpha = 0.85f)),
                 )
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.7f)
+                        .fillMaxWidth(0.65f)
                         .height(2.5.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(accentColor.copy(alpha = 0.9f)),
+                        .background(accentColor.copy(alpha = 0.95f)),
                 )
             }
             if (!badgeText.isNullOrBlank()) {
                 Text(
                     text = badgeText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = accentColor,
                 )
             }
         }
@@ -381,15 +427,14 @@ fun FormattedManualPreview(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(3.dp)
+                                .width(4.dp)
                                 .height(16.dp)
-                                .clip(RoundedCornerShape(2.dp))
                                 .background(EditorialGold),
                         )
                         Text(
                             text = clean.trimStart('#').trim(),
                             style = MaterialTheme.typography.titleMedium,
-                            color = EditorialGold,
+                            color = EditorialGoldBright,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -402,7 +447,7 @@ fun FormattedManualPreview(
                         upper.startsWith("PRECAUCIÓN:")
                     val content = if (body.contains(":")) body.substringAfter(":").trim() else body
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
                         color = if (isWarning) VerifyAmberContainer else ResearchCyanContainer,
                         border = BorderStroke(1.dp, (if (isWarning) VerifyAmber else ResearchCyan).copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -443,8 +488,8 @@ fun FormattedManualPreview(
                             modifier = Modifier
                                 .padding(top = 8.dp)
                                 .size(6.dp)
-                                .clip(CircleShape)
-                                .background(ResearchCyan),
+                                .clip(CutCornerShape(2.dp))
+                                .background(EditorialGold),
                         )
                         Text(
                             text = clean.substring(2).trim(),
@@ -462,13 +507,14 @@ fun FormattedManualPreview(
                         verticalAlignment = Alignment.Top,
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = EditorialGold.copy(alpha = 0.14f),
+                            shape = CutCornerShape(3.dp),
+                            color = EditorialGold.copy(alpha = 0.16f),
+                            border = BorderStroke(0.6.dp, EditorialGold.copy(alpha = 0.55f)),
                         ) {
                             Text(
                                 text = m.groupValues[1].trimEnd('.', ')'),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = EditorialGold,
+                                color = EditorialGoldBright,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }

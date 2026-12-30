@@ -20,16 +20,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
@@ -41,15 +40,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.ManualProject
 import com.example.ui.components.ApprovalPill
@@ -107,7 +110,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        OjoVigilante(modifier = Modifier.size(width = 46.dp, height = 26.dp))
+                        OjoVigilante(modifier = Modifier.size(width = 50.dp, height = 28.dp))
                         Column {
                             Text(
                                 text = "JARVIS 4.0",
@@ -116,16 +119,16 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "ATELIER EDITORIAL AUTÓNOMO",
+                                text = "NÚCLEO EDITORIAL AUTÓNOMO",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ResearchCyan,
+                                color = EditorialGold,
                             )
                         }
                     }
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
+                        shape = CutCornerShape(5.dp),
                         color = ApprovedLime.copy(alpha = 0.12f),
-                        border = BorderStroke(0.75.dp, ApprovedLime.copy(alpha = 0.4f)),
+                        border = BorderStroke(0.8.dp, ApprovedLime.copy(alpha = 0.48f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -135,11 +138,11 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)
-                                    .clip(CircleShape)
+                                    .clip(CutCornerShape(2.dp))
                                     .background(ApprovedLime),
                             )
                             Text(
-                                text = "IA ACTIVA",
+                                text = "EN LÍNEA",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ApprovedLime,
                             )
@@ -148,23 +151,41 @@ fun HomeScreen(
                 }
             }
 
-            // Magazine-grade Hero Showcase
+            // Armored Cyber-AI Hero Showcase
             item {
-                val heroShape = RoundedCornerShape(24.dp)
+                val heroShape = CutCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 4.dp, bottomStart = 4.dp)
+                val previewPainter = if (LocalInspectionMode.current) {
+                    painterResource(R.drawable.img_villain_hero_1798609010441)
+                } else {
+                    null
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(heroShape)
                         .background(SurfaceCardSolid)
                         .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
+                            width = 1.2.dp,
+                            brush = Brush.linearGradient(
+                                listOf(EditorialGold.copy(alpha = 0.8f), GlassTopHighlight, GlassBottomFade),
+                            ),
                             shape = heroShape,
-                        ),
+                        )
+                        .drawWithContent {
+                            drawContent()
+                            val len = 18.dp.toPx()
+                            val w = 2.5.dp.toPx()
+                            drawLine(EditorialGold, Offset(size.width - len, 2f), Offset(size.width - 2f, 2f), w)
+                            drawLine(EditorialGold, Offset(size.width - 2f, 2f), Offset(size.width - 2f, len), w)
+                            drawLine(ResearchCyan.copy(alpha = 0.85f), Offset(2f, size.height - len), Offset(2f, size.height - 2f), w)
+                            drawLine(ResearchCyan.copy(alpha = 0.85f), Offset(2f, size.height - 2f), Offset(len, size.height - 2f), w)
+                        },
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.manual_studio_hero_1798606234937),
-                        contentDescription = null,
+                    AsyncImage(
+                        model = R.drawable.img_villain_hero_1798609010441,
+                        contentDescription = "Núcleo JARVIS 4.0",
+                        placeholder = previewPainter,
+                        error = previewPainter,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize(),
                     )
@@ -174,9 +195,9 @@ fun HomeScreen(
                             .background(
                                 Brush.horizontalGradient(
                                     colors = listOf(
-                                        ObsidianCanvas.copy(alpha = 0.95f),
-                                        ObsidianCanvas.copy(alpha = 0.78f),
-                                        ObsidianCanvas.copy(alpha = 0.25f),
+                                        ObsidianCanvas.copy(alpha = 0.96f),
+                                        ObsidianCanvas.copy(alpha = 0.82f),
+                                        ObsidianCanvas.copy(alpha = 0.22f),
                                     ),
                                 ),
                             ),
@@ -250,17 +271,17 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(CutCornerShape(10.dp))
                                 .background(
                                     Brush.linearGradient(
-                                        listOf(ResearchCyan.copy(alpha = 0.25f), ResearchCyan.copy(alpha = 0.08f)),
+                                        listOf(ResearchCyan.copy(alpha = 0.22f), ResearchCyan.copy(alpha = 0.06f)),
                                     ),
                                 )
-                                .border(0.8.dp, ResearchCyan.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                                .border(0.9.dp, ResearchCyan.copy(alpha = 0.5f), CutCornerShape(10.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.MenuBook,
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                                 contentDescription = null,
                                 tint = ResearchCyan,
                                 modifier = Modifier.size(22.dp),
@@ -403,9 +424,9 @@ fun HomeScreen(
                                         )
                                     }
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = CutCornerShape(6.dp),
                                         color = EditorialGold.copy(alpha = 0.16f),
-                                        border = BorderStroke(0.75.dp, EditorialGold.copy(alpha = 0.5f)),
+                                        border = BorderStroke(0.8.dp, EditorialGold.copy(alpha = 0.6f)),
                                         modifier = Modifier.clickable { onOpenManual(manual) },
                                     ) {
                                         Text(
@@ -429,9 +450,9 @@ fun HomeScreen(
 @Composable
 private fun HeroChip(text: String, color: Color) {
     Surface(
-        shape = RoundedCornerShape(999.dp),
+        shape = CutCornerShape(4.dp),
         color = color.copy(alpha = 0.14f),
-        border = BorderStroke(0.75.dp, color.copy(alpha = 0.45f)),
+        border = BorderStroke(0.8.dp, color.copy(alpha = 0.52f)),
     ) {
         Text(
             text = text,
@@ -454,12 +475,13 @@ private fun TimelineNode(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val nodeShape = CutCornerShape(10.dp)
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.15f))
-                .border(1.dp, color.copy(alpha = 0.5f), CircleShape),
+                .clip(nodeShape)
+                .background(color.copy(alpha = 0.14f))
+                .border(1.dp, color.copy(alpha = 0.6f), nodeShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -484,6 +506,6 @@ private fun TimelineConnector() {
         modifier = Modifier
             .width(12.dp)
             .height(1.5.dp)
-            .background(Color.White.copy(alpha = 0.16f)),
+            .background(EditorialGold.copy(alpha = 0.45f)),
     )
 }

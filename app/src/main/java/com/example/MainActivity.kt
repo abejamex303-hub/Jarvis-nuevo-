@@ -28,15 +28,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -193,7 +193,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                 ) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         if (useRail) {
-                            NavigationRail(containerColor = Color(0xCC120822)) {
+                            NavigationRail(containerColor = Color(0xE60A0D13)) {
                                 AppTab.entries.forEach { tab ->
                                     val selected = state.activeTab == tab
                                     NavigationRailItem(
@@ -316,16 +316,16 @@ private fun FloatingGlassNavBar(
     onSelectTab: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = CutCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .shadow(16.dp, shape, spotColor = Color(0x80000000))
+            .shadow(18.dp, shape, spotColor = EditorialGold.copy(alpha = 0.25f))
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xEB22123C), Color(0xF2120822)),
+                    listOf(Color(0xF0151B26), Color(0xFA090C11)),
                 ),
             )
             .border(
@@ -342,7 +342,7 @@ private fun FloatingGlassNavBar(
         ) {
             AppTab.entries.forEach { tab ->
                 val selected = activeTab == tab
-                val pillShape = RoundedCornerShape(20.dp)
+                val pillShape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp)
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -354,20 +354,32 @@ private fun FloatingGlassNavBar(
                         .clickable { onSelectTab(tab) }
                         .testTag("nav_${tab.name}"),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    TabIcon(
-                        tab = tab,
-                        selected = selected,
-                        tint = if (selected) EditorialGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.55f)
+                            .height(2.dp)
+                            .background(if (selected) EditorialGold else Color.Transparent),
                     )
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) EditorialGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        TabIcon(
+                            tab = tab,
+                            selected = selected,
+                            tint = if (selected) EditorialGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) EditorialGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -380,7 +392,7 @@ private fun TabIcon(tab: AppTab, selected: Boolean, tint: Color = EditorialGold)
         AppTab.MANUALS -> if (selected) Icons.Filled.Description else Icons.Outlined.Description
         AppTab.STUDIO -> if (selected) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome
         AppTab.JARVIS -> if (selected) Icons.Filled.Psychology else Icons.Outlined.Psychology
-        AppTab.LIBRARY -> if (selected) Icons.Filled.MenuBook else Icons.Outlined.MenuBook
+        AppTab.LIBRARY -> if (selected) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook
     }
     Icon(
         imageVector = icon,

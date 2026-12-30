@@ -25,6 +25,7 @@ import com.example.core.PipelineState
 import com.example.core.Retrieval
 import com.example.core.StudioStep
 import com.example.core.VoiceController
+import com.example.core.describeFirebaseError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -403,7 +404,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Autonomous manual pipeline failed", e)
-                val msg = e.localizedMessage ?: "No se pudo completar la generación."
+                val msg = describeFirebaseError(e, "No se pudo completar la generación.")
                 _uiState.update {
                     it.copy(
                         pipeline = PipelineState(
@@ -520,7 +521,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chapter enhance failed", e)
-                showMessage("Error al mejorar capítulo: ${e.localizedMessage}")
+                showMessage("Error al mejorar capítulo: ${describeFirebaseError(e, "No se pudo conectar con Gemini.")}")
             } finally {
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
@@ -558,7 +559,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chapter regeneration failed", e)
-                showMessage("No se pudo regenerar: ${e.localizedMessage}")
+                showMessage("No se pudo regenerar: ${describeFirebaseError(e, "No se pudo conectar con Gemini.")}")
             } finally {
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
@@ -827,7 +828,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chat error", e)
-                val errMsg = e.localizedMessage ?: "No pude conectar con Gemini."
+                val errMsg = describeFirebaseError(e, "No pude conectar con Gemini.")
                 _uiState.update { state ->
                     val updated = state.chatMessages.map { m ->
                         if (m.id == placeholderId) m.copy(text = "Error: $errMsg") else m

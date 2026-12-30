@@ -1,19 +1,20 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val ColorMixHighest = androidx.compose.ui.graphics.Color(0xFF351F5C)
+private val ColorMixHighest = Color(0xFF222A3A)
 
 private val JarvisDarkColorScheme = darkColorScheme(
     primary = EditorialGold,
     onPrimary = EditorialGoldOn,
     primaryContainer = EditorialGoldContainer,
-    onPrimaryContainer = EditorialGold,
+    onPrimaryContainer = EditorialGoldBright,
     secondary = ResearchCyan,
     onSecondary = ObsidianCanvas,
     secondaryContainer = ResearchCyanContainer,
@@ -41,12 +42,13 @@ private val JarvisDarkColorScheme = darkColorScheme(
     onErrorContainer = OverlordCrimson,
 )
 
+// Angular chamfered armor plate geometry across Material 3 components
 val JarvisShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp),
+    extraSmall = CutCornerShape(4.dp),
+    small = CutCornerShape(6.dp),
+    medium = CutCornerShape(10.dp),
+    large = CutCornerShape(14.dp),
+    extraLarge = CutCornerShape(18.dp),
 )
 
 @Composable

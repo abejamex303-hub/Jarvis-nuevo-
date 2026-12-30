@@ -2,40 +2,47 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Overlord Atelier — luxury dark editorial palette with luminous rim highlights
-val ObsidianCanvas = Color(0xFF090412)
-val DeepVioletBg = Color(0xFF120822)
-val SurfaceCard = Color(0xD91B0F30)
-val SurfaceCardSolid = Color(0xFF1B0F30)
-val SurfaceCardElevated = Color(0xE6251442)
-val SurfaceOutline = Color(0xFF42276E)
-val SurfaceOutlineBright = Color(0xFF6B42A8)
-val SurfaceOutlineStrong = Color(0xFF9C2566)
-val GlassTopHighlight = Color(0x38FFFFFF)
-val GlassBottomFade = Color(0x14FFFFFF)
+// Rogue Cyber-Core — obsidian gunmetal armor with crimson reactor plasma and cold steel optics
+val ObsidianCanvas = Color(0xFF050608)
+val DeepVioletBg = Color(0xFF0B0E14) // Gunmetal armor base (alias kept for compatibility)
+val SurfaceCard = Color(0xE610141C) // Smoked armored titanium
+val SurfaceCardSolid = Color(0xFF10141C)
+val SurfaceCardElevated = Color(0xF0181F2C) // Machined raised plate
+val SurfaceOutline = Color(0xFF2C3548) // Steel seam
+val SurfaceOutlineBright = Color(0xFF5D6B85) // Brushed titanium rim
+val SurfaceOutlineStrong = Color(0xFFC4102E) // Heated crimson seam
+val GlassTopHighlight = Color(0x47DCE8FF) // Cold specular steel edge
+val GlassBottomFade = Color(0x1AFF1E3C) // Faint crimson underglow
 
-val EditorialGold = Color(0xFFFFD147)
-val EditorialGoldBright = Color(0xFFFFE585)
-val EditorialGoldDeep = Color(0xFFFFA71A)
-val EditorialGoldContainer = Color(0xFF3A2800)
-val EditorialGoldOn = Color(0xFF1A1100)
+// Primary reactor accent — glowing crimson scarlet (replacing legacy gold token)
+val EditorialGold = Color(0xFFFF2442)
+val EditorialGoldBright = Color(0xFFFF5970)
+val EditorialGoldDeep = Color(0xFFB80020)
+val EditorialGoldContainer = Color(0xFF3A0711)
+val EditorialGoldOn = Color(0xFFFFFFFF)
 
-val ResearchCyan = Color(0xFF2EE6D6)
-val ResearchCyanContainer = Color(0xFF042D30)
+// Secondary optical sensor accent — cold arctic steel-cyan
+val ResearchCyan = Color(0xFF5BD4FF)
+val ResearchCyanContainer = Color(0xFF072330)
 
-val OverlordCrimson = Color(0xFFFF2D55)
-val OverlordCrimsonContainer = Color(0xFF440B1B)
+// Critical reactor crimson-ember
+val OverlordCrimson = Color(0xFFFF3B30)
+val OverlordCrimsonContainer = Color(0xFF3F090E)
 
-val ApprovedLime = Color(0xFF8BE04E)
-val ApprovedLimeContainer = Color(0xFF193307)
+// Tactical emerald-teal (approved/online)
+val ApprovedLime = Color(0xFF2CE6A8)
+val ApprovedLimeContainer = Color(0xFF072B20)
 
-val VerifyAmber = Color(0xFFFFB347)
-val VerifyAmberContainer = Color(0xFF3A2000)
+// Molten amber caution
+val VerifyAmber = Color(0xFFFFAB2E)
+val VerifyAmberContainer = Color(0xFF331D00)
 
-val InkPrimary = Color(0xFFF6F2FD)
-val InkSecondary = Color(0xFFC5B8DE)
-val InkMuted = Color(0xFF8B79AA)
+// Crisp titanium typography tokens
+val InkPrimary = Color(0xFFF2F5FA)
+val InkSecondary = Color(0xFFA6B2C8)
+val InkMuted = Color(0xFF68748C)
 
-val GlowViolet = Color(0x454A1B8E)
-val GlowCrimson = Color(0x2EFF1F4B)
-val GlowCyan = Color(0x242EE6D6)
+// Ambient reactor & steel halos
+val GlowViolet = Color(0x3026334D) // Cold steel spotlight
+val GlowCrimson = Color(0x40FF173A) // Crimson plasma aura
+val GlowCyan = Color(0x1A5BD4FF) // Faint optic sensor wash

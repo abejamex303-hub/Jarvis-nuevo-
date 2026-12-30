@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NavigateBefore
 import androidx.compose.material.icons.automirrored.outlined.NavigateNext
@@ -100,7 +100,7 @@ fun StudioLayoutTab(
                             ) {
                                 pair.forEach { preset ->
                                     val selected = options.preset == preset
-                                    val cardShape = RoundedCornerShape(16.dp)
+                                    val cardShape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 3.dp, bottomStart = 3.dp)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -133,8 +133,8 @@ fun StudioLayoutTab(
                                                     modifier = Modifier
                                                         .weight(0.95f)
                                                         .fillMaxHeight()
-                                                        .shadow(4.dp, RoundedCornerShape(6.dp))
-                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .shadow(4.dp, CutCornerShape(4.dp))
+                                                        .clip(CutCornerShape(4.dp))
                                                         .background(Color(preset.coverBgHex)),
                                                 ) {
                                                     Box(
@@ -166,8 +166,8 @@ fun StudioLayoutTab(
                                                     modifier = Modifier
                                                         .weight(1.05f)
                                                         .fillMaxHeight()
-                                                        .shadow(4.dp, RoundedCornerShape(6.dp))
-                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .shadow(4.dp, CutCornerShape(4.dp))
+                                                        .clip(CutCornerShape(4.dp))
                                                         .background(Color(preset.pageBgHex)),
                                                 ) {
                                                     Box(
@@ -203,7 +203,7 @@ fun StudioLayoutTab(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .height(10.dp)
-                                                                .clip(RoundedCornerShape(2.dp))
+                                                                .clip(CutCornerShape(2.dp))
                                                                 .background(Color(preset.tipBgHex)),
                                                         )
                                                     }
@@ -311,17 +311,18 @@ fun StudioLayoutTab(
                             )
                         }
 
-                        // Dark studio frame around the physical paper sheet
+                        // Obsidian steel studio bay around the physical paper sheet
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF0A0513))
+                                .clip(CutCornerShape(10.dp))
+                                .background(Color(0xFF07090D))
+                                .border(1.dp, SurfaceOutline, CutCornerShape(10.dp))
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = CutCornerShape(2.dp),
                                 color = Color.White,
                                 shadowElevation = 14.dp,
                                 modifier = Modifier
@@ -378,7 +379,7 @@ fun StudioLayoutTab(
                             OutlinedButton(
                                 onClick = onSharePdf,
                                 border = BorderStroke(1.2.dp, ResearchCyan),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(52.dp)

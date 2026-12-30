@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -140,12 +140,12 @@ fun StudioIdeaTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
-                                    .clip(RoundedCornerShape(999.dp)),
+                                    .clip(CutCornerShape(2.dp)),
                             )
                             if (pipeline.livePreview.isNotBlank()) {
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.background.copy(alpha = 0.72f),
+                                    shape = CutCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
                                     border = BorderStroke(1.dp, SurfaceOutline),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -162,7 +162,7 @@ fun StudioIdeaTab(
                             OutlinedButton(
                                 onClick = onStopPipeline,
                                 border = BorderStroke(1.dp, OverlordCrimson),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = CutCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -202,7 +202,7 @@ fun StudioIdeaTab(
                         placeholder = { Text("Ej: Manual práctico de podología preventiva, protocolos de higiene y atención inicial al paciente.") },
                         minLines = 3,
                         maxLines = 6,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CutCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 104.dp)
@@ -214,7 +214,7 @@ fun StudioIdeaTab(
                         enabled = !pipeline.isRunning,
                         label = { Text("Título (opcional — JARVIS lo sugiere)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CutCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
@@ -227,7 +227,7 @@ fun StudioIdeaTab(
                             enabled = !pipeline.isRunning,
                             label = { Text("Tu nombre") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
@@ -236,7 +236,7 @@ fun StudioIdeaTab(
                             enabled = !pipeline.isRunning,
                             label = { Text("Idioma") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CutCornerShape(8.dp),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -246,7 +246,7 @@ fun StudioIdeaTab(
                         enabled = !pipeline.isRunning,
                         label = { Text("Público objetivo") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CutCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -320,7 +320,7 @@ fun StudioIdeaTab(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.MenuBook,
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                                 contentDescription = null,
                                 tint = ResearchCyan,
                                 modifier = Modifier.size(20.dp),

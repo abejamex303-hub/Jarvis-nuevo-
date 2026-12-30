@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Icon
@@ -34,14 +34,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.LibraryBookInfo
 import com.example.core.Retrieval
@@ -59,10 +63,10 @@ import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.SurfaceCardSolid
 
 private val VaultPalettes = listOf(
-    Color(0xFF17365D) to Color(0xFF2EE6D6),
-    Color(0xFF2C1654) to Color(0xFFFFD147),
-    Color(0xFF194534) to Color(0xFF8BE04E),
-    Color(0xFF4A1326) to Color(0xFFFF2D55),
+    Color(0xFF1A2433) to Color(0xFFFF2442),
+    Color(0xFF142230) to Color(0xFF5BD4FF),
+    Color(0xFF122824) to Color(0xFF2CE6A8),
+    Color(0xFF281620) to Color(0xFFFFAB2E),
 )
 
 @Composable
@@ -88,21 +92,35 @@ fun LibraryScreen(
         ) {
             // Illustrated vault hero card
             item {
-                val shape = RoundedCornerShape(24.dp)
+                val shape = CutCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 4.dp, bottomStart = 4.dp)
+                val previewPainter = if (LocalInspectionMode.current) {
+                    painterResource(R.drawable.img_villain_vault_1798609011306)
+                } else {
+                    null
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(shape)
                         .background(SurfaceCardSolid)
                         .border(
-                            1.dp,
-                            Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
+                            1.1.dp,
+                            Brush.linearGradient(listOf(EditorialGold.copy(alpha = 0.7f), GlassTopHighlight, GlassBottomFade)),
                             shape,
-                        ),
+                        )
+                        .drawWithContent {
+                            drawContent()
+                            val len = 14.dp.toPx()
+                            val w = 2.dp.toPx()
+                            drawLine(EditorialGold, Offset(size.width - len, 2f), Offset(size.width - 2f, 2f), w)
+                            drawLine(EditorialGold, Offset(size.width - 2f, 2f), Offset(size.width - 2f, len), w)
+                        },
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.editorial_vault_art_1798606660927),
-                        contentDescription = null,
+                    AsyncImage(
+                        model = R.drawable.img_villain_vault_1798609011306,
+                        contentDescription = "Bóveda de archivos",
+                        placeholder = previewPainter,
+                        error = previewPainter,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize(),
                     )
@@ -154,7 +172,7 @@ fun LibraryScreen(
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ResearchCyan) },
                         label = { Text("Probar búsqueda en tus documentos") },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("library_search_input"),
@@ -254,12 +272,12 @@ fun LibraryScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = CutCornerShape(10.dp),
                                 color = ResearchCyan.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.4f)),
+                                border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.45f)),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.MenuBook,
+                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                                     contentDescription = null,
                                     tint = ResearchCyan,
                                     modifier = Modifier

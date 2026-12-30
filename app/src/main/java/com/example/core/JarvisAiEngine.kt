@@ -52,6 +52,25 @@ data class OutlineResult(
     val chapters: List<ManualChapter>,
 )
 
+fun describeFirebaseError(e: Exception, fallback: String): String {
+    val raw = e.localizedMessage?.trim().takeUnless { it.isNullOrBlank() }
+        ?: e.message?.trim().takeUnless { it.isNullOrBlank() }
+        ?: fallback
+    val lower = raw.lowercase()
+    return when {
+        "default firebaseapp is not initialized" in lower || "firebaseapp" in lower && "not initialized" in lower ->
+            "Firebase no está configurado en este APK (falta app/google-services.json). " +
+                "Si compilaste en GitHub, agregá el secreto GOOGLE_SERVICES_JSON o probá desde AI Studio. " +
+                "Detalle: $raw"
+        "app check" in lower || "attestation" in lower ||
+            ("403" in lower && ("firebase" in lower || "ai" in lower || "permission" in lower || "token" in lower)) ->
+            "Error de verificación Firebase App Check (HTTP 403). " +
+                "Si ejecutás un APK debug fuera de AI Studio, registrá el token debug en Firebase Console (App Check) " +
+                "o usá la vista previa de AI Studio. Detalle: $raw"
+        else -> raw
+    }
+}
+
 class JarvisAiEngine {
 
     private val outlineSchema = Schema.obj(

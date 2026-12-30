@@ -22,15 +22,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material3.FilterChip
@@ -115,24 +114,27 @@ fun JarvisChatScreen(
                 .widthIn(max = 720.dp)
                 .padding(bottom = 86.dp),
         ) {
-            // Command Deck Floating Ojo Header
+            // Command Deck Floating Mecha Visor Header
+            val deckShape = CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp, topEnd = 4.dp, bottomStart = 4.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(deckShape)
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                SurfaceCardSolid.copy(alpha = 0.92f),
-                                Color(0xCC130926),
+                                SurfaceCardSolid.copy(alpha = 0.94f),
+                                Color(0xF0080A0F),
                             ),
                         ),
                     )
                     .border(
                         1.dp,
-                        Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
-                        RoundedCornerShape(22.dp),
+                        Brush.linearGradient(
+                            listOf(EditorialGold.copy(alpha = 0.65f), GlassTopHighlight, GlassBottomFade),
+                        ),
+                        deckShape,
                     ),
             ) {
                 Column(
@@ -155,7 +157,7 @@ fun JarvisChatScreen(
                         }
                         OjoVigilante(
                             isActive = chatBusy || isListening,
-                            modifier = Modifier.size(width = 128.dp, height = 50.dp),
+                            modifier = Modifier.size(width = 148.dp, height = 56.dp),
                         )
                         IconButton(onClick = onClearChat) {
                             Icon(
@@ -169,14 +171,14 @@ fun JarvisChatScreen(
                     Text(
                         text = chatStatus,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (chatBusy || isListening) EditorialGold else ResearchCyan,
+                        color = if (chatBusy || isListening) EditorialGoldBright else ResearchCyan,
                     )
                     FilterChip(
                         selected = useLibrary,
                         onClick = onToggleLibrary,
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Outlined.MenuBook,
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -205,25 +207,25 @@ fun JarvisChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(messages, key = { it.id }) { msg ->
-                    val bubbleShape = RoundedCornerShape(
-                        topStart = if (msg.isJarvis) 6.dp else 20.dp,
-                        topEnd = if (msg.isJarvis) 20.dp else 6.dp,
-                        bottomStart = 20.dp,
-                        bottomEnd = 20.dp,
+                    val bubbleShape = CutCornerShape(
+                        topStart = if (msg.isJarvis) 2.dp else 14.dp,
+                        topEnd = if (msg.isJarvis) 14.dp else 2.dp,
+                        bottomStart = 4.dp,
+                        bottomEnd = 12.dp,
                     )
                     val borderBrush = if (msg.isJarvis) {
                         Brush.verticalGradient(
-                            listOf(ResearchCyan.copy(alpha = 0.5f), ApprovedLime.copy(alpha = 0.25f)),
+                            listOf(EditorialGold.copy(alpha = 0.6f), ResearchCyan.copy(alpha = 0.3f)),
                         )
                     } else {
                         Brush.verticalGradient(
-                            listOf(EditorialGold.copy(alpha = 0.55f), OverlordCrimson.copy(alpha = 0.35f)),
+                            listOf(ResearchCyan.copy(alpha = 0.55f), GlassTopHighlight),
                         )
                     }
                     val bgBrush = if (msg.isJarvis) {
-                        Brush.verticalGradient(listOf(Color(0xE61F1238), Color(0xE6150B29)))
+                        Brush.verticalGradient(listOf(Color(0xF015111A), Color(0xF00B0D12)))
                     } else {
-                        Brush.verticalGradient(listOf(Color(0xE630184D), Color(0xE622113B)))
+                        Brush.verticalGradient(listOf(Color(0xF0141E2B), Color(0xF00D141F)))
                     }
 
                     Row(
@@ -255,13 +257,13 @@ fun JarvisChatScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(if (msg.isJarvis) ResearchCyan else EditorialGold),
+                                            .clip(CutCornerShape(1.dp))
+                                            .background(if (msg.isJarvis) EditorialGold else ResearchCyan),
                                     )
                                     Text(
-                                        text = if (msg.isJarvis) "JARVIS 4.0" else "TÚ",
+                                        text = if (msg.isJarvis) "JARVIS 4.0" else "OPERADOR",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (msg.isJarvis) ResearchCyan else EditorialGold,
+                                        color = if (msg.isJarvis) EditorialGoldBright else ResearchCyan,
                                     )
                                 }
                                 Text(
@@ -301,12 +303,12 @@ fun JarvisChatScreen(
                 }
             }
 
-            // Sleek floating pill composer
+            // Sleek armored command composer
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = SurfaceCardSolid.copy(alpha = 0.94f),
+                shape = CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp, topEnd = 4.dp, bottomStart = 4.dp),
+                color = SurfaceCardSolid.copy(alpha = 0.96f),
                 border = BorderStroke(1.dp, GlassTopHighlight),
-                shadowElevation = 8.dp,
+                shadowElevation = 10.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -358,20 +360,26 @@ fun JarvisChatScreen(
                         }
                     }
                     val canSend = !chatBusy && inputText.isNotBlank()
+                    val sendShape = CutCornerShape(10.dp)
                     Box(
                         modifier = Modifier
                             .size(48.dp)
                             .then(
-                                if (canSend) Modifier.shadow(6.dp, CircleShape, spotColor = EditorialGoldDeep)
+                                if (canSend) Modifier.shadow(8.dp, sendShape, spotColor = EditorialGold)
                                 else Modifier,
                             )
-                            .clip(CircleShape)
+                            .clip(sendShape)
                             .background(
                                 if (canSend) {
                                     Brush.linearGradient(listOf(EditorialGoldBright, EditorialGold, EditorialGoldDeep))
                                 } else {
-                                    Brush.linearGradient(listOf(Color(0xFF332645), Color(0xFF2B203B)))
+                                    Brush.linearGradient(listOf(Color(0xFF1E2533), Color(0xFF151B26)))
                                 },
+                            )
+                            .border(
+                                0.8.dp,
+                                if (canSend) Color.White.copy(alpha = 0.4f) else Color(0xFF2E384B),
+                                sendShape,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -389,7 +397,7 @@ fun JarvisChatScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Send,
                                 contentDescription = stringResource(R.string.cd_send_message),
-                                tint = if (canSend) EditorialGoldOn else Color(0xFF887A9E),
+                                tint = if (canSend) EditorialGoldOn else Color(0xFF6B768C),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
