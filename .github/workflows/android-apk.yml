@@ -55,45 +55,6 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restore Firebase config (google-services.json)
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -f app/google-services.json ]; then
-            echo "Found app/google-services.json in repository."
-          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            python3 - <<'PY'
-          import base64, json, os, sys
-
-          raw = os.environ["GOOGLE_SERVICES_JSON"].strip()
-          data = None
-          try:
-              data = json.loads(raw)
-          except Exception:
-              try:
-                  decoded = base64.b64decode(raw).decode("utf-8")
-                  data = json.loads(decoded)
-              except Exception as exc:
-                  print(f"::error::GOOGLE_SERVICES_JSON secret is neither valid JSON nor base64-encoded JSON: {exc}")
-                  sys.exit(1)
-
-          pkgs = [
-              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
-              for c in data.get("client", [])
-          ]
-          if "com.aistudio.jarvislibros.qvrmxk" not in pkgs:
-              print(f"::error::app/google-services.json does not contain package com.aistudio.jarvislibros.qvrmxk (found: {pkgs})")
-              sys.exit(1)
-
-          with open("app/google-services.json", "w", encoding="utf-8") as f:
-              json.dump(data, f, indent=2)
-          print("Restored app/google-services.json for project:", data.get("project_info", {}).get("project_id"))
-          PY
-          else
-            echo "::error::Missing app/google-services.json and GitHub secret GOOGLE_SERVICES_JSON. Add GOOGLE_SERVICES_JSON in Settings -> Secrets and variables -> Actions before building."
-            exit 1
-          fi
-
       - name: Set up release signing keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -126,7 +87,7 @@ jobs:
             echo "::warning::Generated a temporary release keystore. To install future updates without uninstalling first, save RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD as GitHub secrets."
           fi
 
-      - name: Build release APK (uses reCAPTCHA App Check, no debug token needed)
+      - name: Build release APK (DeepSeek engine, no Firebase required)
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Upload APK artifact

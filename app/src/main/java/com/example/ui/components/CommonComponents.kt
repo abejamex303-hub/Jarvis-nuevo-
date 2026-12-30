@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.example.core.LayoutPreset
 import com.example.ui.theme.ApprovedLime
 import com.example.ui.theme.ApprovedLimeContainer
+import com.example.ui.theme.ArmorDisabledBorder
+import com.example.ui.theme.ArmorDisabledBottom
+import com.example.ui.theme.ArmorDisabledInk
+import com.example.ui.theme.ArmorDisabledTop
 import com.example.ui.theme.EditorialGold
 import com.example.ui.theme.EditorialGoldBright
 import com.example.ui.theme.EditorialGoldDeep
@@ -61,7 +65,7 @@ import com.example.ui.theme.SurfaceOutlineBright
 import com.example.ui.theme.VerifyAmber
 import com.example.ui.theme.VerifyAmberContainer
 
-/** Full-screen dark carbon-steel backdrop with crimson reactor aura, diagonal armor seams, and tactical scanlines. */
+/** Full-screen dark cyber-armor backdrop with energon violet nebula, hexagonal mesh, diagonal armor conduits, and scanlines. */
 @Composable
 fun AmbientEditorialBackdrop(
     modifier: Modifier = Modifier,
@@ -72,69 +76,164 @@ fun AmbientEditorialBackdrop(
             .fillMaxSize()
             .background(ObsidianCanvas)
             .drawBehind {
-                // Cold gunmetal spotlight top-left
+                // Electric energon violet nebula upper-left
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowViolet, Color.Transparent),
-                        center = Offset(size.width * 0.14f, size.height * 0.08f),
-                        radius = size.width * 0.88f,
+                        center = Offset(size.width * 0.16f, size.height * 0.08f),
+                        radius = size.width * 0.96f,
                     ),
-                    radius = size.width * 0.88f,
-                    center = Offset(size.width * 0.14f, size.height * 0.08f),
+                    radius = size.width * 0.96f,
+                    center = Offset(size.width * 0.16f, size.height * 0.08f),
                 )
-                // Crimson reactor aura upper-right
+                // Menacing crimson optic glow upper-right
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowCrimson, Color.Transparent),
-                        center = Offset(size.width * 0.90f, size.height * 0.16f),
-                        radius = size.width * 0.72f,
+                        center = Offset(size.width * 0.92f, size.height * 0.18f),
+                        radius = size.width * 0.62f,
                     ),
-                    radius = size.width * 0.72f,
-                    center = Offset(size.width * 0.90f, size.height * 0.16f),
+                    radius = size.width * 0.62f,
+                    center = Offset(size.width * 0.92f, size.height * 0.18f),
                 )
-                // Subtle steel-cyan sensor wash bottom-left
+                // Deep violet core energy wash bottom-right
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(GlowViolet.copy(alpha = 0.28f), Color.Transparent),
+                        center = Offset(size.width * 0.85f, size.height * 0.86f),
+                        radius = size.width * 0.82f,
+                    ),
+                    radius = size.width * 0.82f,
+                    center = Offset(size.width * 0.85f, size.height * 0.86f),
+                )
+                // Subtle cold steel sensor wash bottom-left
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowCyan, Color.Transparent),
-                        center = Offset(size.width * 0.15f, size.height * 0.88f),
-                        radius = size.width * 0.72f,
+                        center = Offset(size.width * 0.12f, size.height * 0.78f),
+                        radius = size.width * 0.65f,
                     ),
-                    radius = size.width * 0.72f,
-                    center = Offset(size.width * 0.15f, size.height * 0.88f),
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.12f, size.height * 0.78f),
                 )
+                // Subtle angled Cybertronian diamond/hex lattice lines
+                val latticeColor = SurfaceOutlineBright.copy(alpha = 0.045f)
+                val step = 54.dp.toPx()
+                var offset = -size.height
+                while (offset < size.width + size.height) {
+                    drawLine(
+                        color = latticeColor,
+                        start = Offset(offset, 0f),
+                        end = Offset(offset + size.height * 0.58f, size.height),
+                        strokeWidth = 0.9f,
+                    )
+                    drawLine(
+                        color = latticeColor,
+                        start = Offset(offset, 0f),
+                        end = Offset(offset - size.height * 0.58f, size.height),
+                        strokeWidth = 0.9f,
+                    )
+                    offset += step
+                }
                 // Faint horizontal HUD scanlines
-                val scanColor = Color.White.copy(alpha = 0.018f)
+                val scanColor = Color.White.copy(alpha = 0.016f)
                 val scanStep = 6.dp.toPx()
                 var y = 0f
                 while (y < size.height) {
                     drawLine(scanColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
                     y += scanStep
                 }
-                // Angular diagonal armor seam lines
-                val seamColor = Color.White.copy(alpha = 0.035f)
+                // Sharp glowing energon armor seam conduits
                 drawLine(
-                    color = seamColor,
-                    start = Offset(0f, size.height * 0.24f),
+                    color = EditorialGold.copy(alpha = 0.18f),
+                    start = Offset(0f, size.height * 0.22f),
+                    end = Offset(size.width * 0.34f, 0f),
+                    strokeWidth = 2f,
+                )
+                drawLine(
+                    color = SurfaceOutlineBright.copy(alpha = 0.12f),
+                    start = Offset(0f, size.height * 0.235f),
                     end = Offset(size.width * 0.36f, 0f),
-                    strokeWidth = 1.4f,
+                    strokeWidth = 1f,
                 )
                 drawLine(
-                    color = EditorialGold.copy(alpha = 0.08f),
-                    start = Offset(size.width * 0.68f, size.height),
+                    color = EditorialGold.copy(alpha = 0.16f),
+                    start = Offset(size.width * 0.66f, size.height),
                     end = Offset(size.width, size.height * 0.72f),
-                    strokeWidth = 1.6f,
+                    strokeWidth = 2.2f,
                 )
-                // Faint vertical telemetry columns
-                val colColor = Color.White.copy(alpha = 0.022f)
-                val colStep = 64.dp.toPx()
-                var x = colStep
-                while (x < size.width) {
-                    drawLine(colColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.8f)
-                    x += colStep
-                }
             },
     ) {
         content()
+    }
+}
+
+/** Original angular faceted mecha-warlord shield crest with glowing energon core. */
+@Composable
+fun CyberWarlordCrest(
+    modifier: Modifier = Modifier,
+    accentColor: Color = EditorialGold,
+    eyeColor: Color = Color(0xFFFF274E),
+) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+
+        // Outer angular crown shield silhouette
+        val shield = Path().apply {
+            moveTo(cx - w * 0.44f, h * 0.12f)
+            lineTo(cx - w * 0.18f, h * 0.24f)
+            lineTo(cx, h * 0.04f)
+            lineTo(cx + w * 0.18f, h * 0.24f)
+            lineTo(cx + w * 0.44f, h * 0.12f)
+            lineTo(cx + w * 0.36f, h * 0.62f)
+            lineTo(cx, h * 0.96f)
+            lineTo(cx - w * 0.36f, h * 0.62f)
+            close()
+        }
+        drawPath(
+            path = shield,
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFF281A45), ObsidianCanvas),
+            ),
+        )
+        drawPath(
+            path = shield,
+            brush = Brush.verticalGradient(
+                listOf(SurfaceOutlineBright, accentColor, EditorialGoldDeep),
+            ),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.065f).coerceAtLeast(1.4f)),
+        )
+
+        // Central ridge chevron
+        val centerRidge = Path().apply {
+            moveTo(cx, h * 0.16f)
+            lineTo(cx + w * 0.12f, h * 0.42f)
+            lineTo(cx, h * 0.80f)
+            lineTo(cx - w * 0.12f, h * 0.42f)
+            close()
+        }
+        drawPath(
+            path = centerRidge,
+            color = accentColor.copy(alpha = 0.28f),
+        )
+
+        // Twin slanted crimson predator optics
+        val leftEye = Path().apply {
+            moveTo(cx - w * 0.29f, h * 0.42f)
+            lineTo(cx - w * 0.09f, h * 0.50f)
+            lineTo(cx - w * 0.24f, h * 0.56f)
+            close()
+        }
+        val rightEye = Path().apply {
+            moveTo(cx + w * 0.29f, h * 0.42f)
+            lineTo(cx + w * 0.09f, h * 0.50f)
+            lineTo(cx + w * 0.24f, h * 0.56f)
+            close()
+        }
+        drawPath(leftEye, color = eyeColor)
+        drawPath(rightEye, color = eyeColor)
     }
 }
 
@@ -274,9 +373,9 @@ fun GradientPrimaryButton(
     val bgBrush = if (enabled) {
         Brush.horizontalGradient(colors)
     } else {
-        Brush.horizontalGradient(listOf(Color(0xFF232936), Color(0xFF1A1F2B)))
+        Brush.horizontalGradient(listOf(ArmorDisabledTop, ArmorDisabledBottom))
     }
-    val fgColor = if (enabled) contentColor else Color(0xFF6B768C)
+    val fgColor = if (enabled) contentColor else ArmorDisabledInk
 
     Box(
         modifier = modifier
@@ -298,7 +397,7 @@ fun GradientPrimaryButton(
             .background(bgBrush)
             .border(
                 width = 0.9.dp,
-                color = if (enabled) Color.White.copy(alpha = 0.35f) else Color(0xFF333C4F),
+                color = if (enabled) Color.White.copy(alpha = 0.35f) else ArmorDisabledBorder,
                 shape = shape,
             )
             .clickable(enabled = enabled, onClick = onClick),

@@ -58,6 +58,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.ManualProject
 import com.example.ui.components.ApprovalPill
+import com.example.ui.components.CyberWarlordCrest
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.GradientPrimaryButton
 import com.example.ui.components.OjoVigilante
@@ -116,7 +117,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        OjoVigilante(modifier = Modifier.size(width = 50.dp, height = 28.dp))
+                        CyberWarlordCrest(modifier = Modifier.size(34.dp))
                         Column {
                             Text(
                                 text = "JARVIS 4.0",
@@ -125,7 +126,7 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "NÚCLEO EDITORIAL AUTÓNOMO",
+                                text = "NÚCLEO DE ASALTO EDITORIAL",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EditorialGold,
                             )
@@ -178,7 +179,7 @@ fun HomeScreen(
             item {
                 val heroShape = CutCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 4.dp, bottomStart = 4.dp)
                 val previewPainter = if (LocalInspectionMode.current) {
-                    painterResource(R.drawable.img_villain_hero_1798609010441)
+                    painterResource(R.drawable.img_decepticon_hero_1798667556545)
                 } else {
                     null
                 }
@@ -190,7 +191,7 @@ fun HomeScreen(
                         .border(
                             width = 1.2.dp,
                             brush = Brush.linearGradient(
-                                listOf(EditorialGold.copy(alpha = 0.8f), GlassTopHighlight, GlassBottomFade),
+                                listOf(EditorialGold.copy(alpha = 0.9f), GlassTopHighlight, OverlordCrimson.copy(alpha = 0.45f)),
                             ),
                             shape = heroShape,
                         )
@@ -200,12 +201,12 @@ fun HomeScreen(
                             val w = 2.5.dp.toPx()
                             drawLine(EditorialGold, Offset(size.width - len, 2f), Offset(size.width - 2f, 2f), w)
                             drawLine(EditorialGold, Offset(size.width - 2f, 2f), Offset(size.width - 2f, len), w)
-                            drawLine(ResearchCyan.copy(alpha = 0.85f), Offset(2f, size.height - len), Offset(2f, size.height - 2f), w)
-                            drawLine(ResearchCyan.copy(alpha = 0.85f), Offset(2f, size.height - 2f), Offset(len, size.height - 2f), w)
+                            drawLine(OverlordCrimson.copy(alpha = 0.9f), Offset(2f, size.height - len), Offset(2f, size.height - 2f), w)
+                            drawLine(OverlordCrimson.copy(alpha = 0.9f), Offset(2f, size.height - 2f), Offset(len, size.height - 2f), w)
                         },
                 ) {
                     AsyncImage(
-                        model = R.drawable.img_villain_hero_1798609010441,
+                        model = R.drawable.img_decepticon_hero_1798667556545,
                         contentDescription = "Núcleo JARVIS 4.0",
                         placeholder = previewPainter,
                         error = previewPainter,

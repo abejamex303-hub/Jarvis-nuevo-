@@ -66,8 +66,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.AppTab
 import com.example.core.BookText
-import com.example.core.configureAppCheck
-import com.example.core.isFirebaseInitialized
 import com.example.ui.JarvisViewModel
 import com.example.ui.components.AiEngineDialog
 import com.example.ui.components.AmbientEditorialBackdrop
@@ -83,9 +81,6 @@ import com.example.ui.theme.JarvisTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Configure Firebase App Check with launch intent before UI or ViewModels.
-        configureAppCheck(this, intent)
 
         enableEdgeToEdge()
         setContent {
@@ -195,7 +190,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                 ) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         if (useRail) {
-                            NavigationRail(containerColor = Color(0xE60A0D13)) {
+                            NavigationRail(containerColor = Color(0xEB0D0917)) {
                                 AppTab.entries.forEach { tab ->
                                     val selected = state.activeTab == tab
                                     NavigationRailItem(
@@ -209,17 +204,13 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                             }
                         }
 
-                        val primaryAvailable = remember(context) { isFirebaseInitialized(context) }
-                        val engineBadge = when {
-                            state.secondaryConfig.isConfigured && state.secondaryConfig.preferSecondary ->
-                                "IA · ${state.secondaryConfig.provider.shortLabel.uppercase()}"
-                            state.secondaryConfig.isConfigured && state.secondaryConfig.autoFallback ->
-                                "IA · DUAL"
-                            primaryAvailable -> "EN LÍNEA"
-                            else -> "CONFIG. IA"
+                        val primaryAvailable = state.secondaryConfig.isConfigured
+                        val engineBadge = if (primaryAvailable) {
+                            "IA · ${state.secondaryConfig.provider.shortLabel.uppercase()}"
+                        } else {
+                            "CONFIG. IA"
                         }
-                        val engineUsesSecondary = state.secondaryConfig.isConfigured &&
-                            (state.secondaryConfig.preferSecondary || state.secondaryConfig.autoFallback)
+                        val engineUsesSecondary = primaryAvailable
 
                         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                             when (state.activeTab) {
@@ -327,14 +318,19 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                     if (state.showAiEngineDialog) {
                         AiEngineDialog(
                             initialConfig = state.secondaryConfig,
-                            primaryAvailable = remember(context) { isFirebaseInitialized(context) },
+                            savedKeysByFamily = state.savedKeysByFamily,
+                            skills = state.skills,
                             testing = state.testingSecondary,
                             testStatus = state.secondaryTestStatus,
                             testSuccess = state.secondaryTestSuccess,
                             onDismiss = { vm.closeAiEngineDialog() },
                             onTest = { vm.testSecondaryConfig(it) },
                             onSave = { vm.saveSecondaryConfig(it) },
-                            onClearKey = { vm.clearSecondaryKey() },
+                            onClearKey = { vm.clearSecondaryKey(it) },
+                            onToggleSkill = { vm.toggleSkill(it) },
+                            onAddSkill = { n, i, s -> vm.addCustomSkill(n, i, s) },
+                            onUpdateSkill = { id, n, i, s -> vm.updateCustomSkill(id, n, i, s) },
+                            onDeleteSkill = { vm.deleteCustomSkill(it) },
                         )
                     }
                 }
@@ -354,16 +350,16 @@ private fun FloatingGlassNavBar(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .shadow(18.dp, shape, spotColor = EditorialGold.copy(alpha = 0.25f))
+            .shadow(22.dp, shape, spotColor = EditorialGold.copy(alpha = 0.45f))
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF0151B26), Color(0xFA090C11)),
+                    listOf(Color(0xF21B132E), Color(0xFA090611)),
                 ),
             )
             .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
+                width = 1.1.dp,
+                brush = Brush.verticalGradient(listOf(GlassTopHighlight, EditorialGold.copy(alpha = 0.4f), GlassBottomFade)),
                 shape = shape,
             )
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -382,7 +378,7 @@ private fun FloatingGlassNavBar(
                         .height(54.dp)
                         .clip(pillShape)
                         .background(
-                            if (selected) EditorialGold.copy(alpha = 0.16f) else Color.Transparent,
+                            if (selected) EditorialGold.copy(alpha = 0.2f) else Color.Transparent,
                         )
                         .clickable { onSelectTab(tab) }
                         .testTag("nav_${tab.name}"),
@@ -391,8 +387,8 @@ private fun FloatingGlassNavBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.55f)
-                            .height(2.dp)
+                            .fillMaxWidth(0.6f)
+                            .height(2.5.dp)
                             .background(if (selected) EditorialGold else Color.Transparent),
                     )
                     Column(

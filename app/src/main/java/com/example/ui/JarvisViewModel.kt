@@ -6,6 +6,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.AiSkill
+import com.example.core.AiSkillsStore
 import com.example.core.AppTab
 import com.example.core.ChapterStatus
 import com.example.core.ChatMessage
@@ -14,6 +16,7 @@ import com.example.core.JarvisAiEngine
 import com.example.core.LayoutOptions
 import com.example.core.LibraryBookInfo
 import com.example.core.LibraryManager
+import com.example.core.MAX_SKILL_CHARS
 import com.example.core.ManualChapter
 import com.example.core.ManualProject
 import com.example.core.ManualRepository
@@ -26,10 +29,10 @@ import com.example.core.Retrieval
 import com.example.core.SecondaryAiClient
 import com.example.core.SecondaryAiConfig
 import com.example.core.SecondaryAiStore
+import com.example.core.SkillScope
 import com.example.core.StudioStep
 import com.example.core.VoiceController
-import com.example.core.describeFirebaseError
-import com.example.core.isFirebaseInitialized
+import com.example.core.describeAiError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,17 +70,20 @@ data class AppUiState(
     val previewPageIndex: Int = 0,
     val snackbarMessage: String? = null,
     val secondaryConfig: SecondaryAiConfig = SecondaryAiConfig(),
+    val savedKeysByFamily: Map<String, String> = emptyMap(),
+    val skills: List<AiSkill> = emptyList(),
     val showAiEngineDialog: Boolean = false,
     val testingSecondary: Boolean = false,
     val secondaryTestStatus: String? = null,
     val secondaryTestSuccess: Boolean? = null,
-    val lastUsedEngine: String = "Firebase IA",
+    val lastUsedEngine: String = "DeepSeek",
 )
 
 class JarvisViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ManualRepository(application)
     private val libraryManager = LibraryManager(application)
     private val secondaryStore = SecondaryAiStore(application)
+    private val skillsStore = AiSkillsStore(application)
     private val secondaryClient = SecondaryAiClient()
     private val aiEngine = JarvisAiEngine(secondaryClient)
     private val voice = VoiceController(application)
@@ -91,19 +97,16 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     init {
         val loadedManuals = repository.loadManuals()
         val initialManual = loadedManuals.firstOrNull() ?: ManualProject()
-        val loadedSecondary = secondaryStore.load()
+        val loadedConfig = secondaryStore.load()
+        val loadedKeys = secondaryStore.loadKeysByFamily()
+        val loadedSkills = skillsStore.load()
         val loadedChat = repository.loadChatHistory().ifEmpty {
             listOf(
                 ChatMessage(
                     isJarvis = true,
-                    text = "Bienvenido. Soy JARVIS 4.0. Puedo investigar un tema en internet, redactar tu manual completo, corregirlo y maquetarlo en PDF profesional automáticamente. ¿Qué manual creamos hoy?",
+                    text = "Bienvenido. Soy JARVIS 4.0. Podés usar DeepSeek o tu propia clave de Gemini para redactar manuales sin límite fijo de palabras, retomar donde quedaron, aplicar tus habilidades y maquetar el PDF automáticamente. ¿Qué manual creamos hoy?",
                 ),
             )
-        }
-        val initialEngineLabel = if (loadedSecondary.isConfigured && loadedSecondary.preferSecondary) {
-            loadedSecondary.provider.label
-        } else {
-            "Firebase IA"
         }
         _uiState.value = AppUiState(
             manuals = loadedManuals,
@@ -112,8 +115,15 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             useLibraryInChat = repository.isUseLibraryEnabled(),
             ttsEnabled = repository.isTtsEnabled(),
             chatMessages = loadedChat,
-            secondaryConfig = loadedSecondary,
-            lastUsedEngine = initialEngineLabel,
+            chatStatus = if (loadedConfig.isConfigured) {
+                "ACTIVO · ${loadedConfig.provider.shortLabel.uppercase()}"
+            } else {
+                "CONFIGURÁ TU CLAVE DE IA"
+            },
+            secondaryConfig = loadedConfig,
+            savedKeysByFamily = loadedKeys,
+            skills = loadedSkills,
+            lastUsedEngine = loadedConfig.provider.label,
         )
     }
 
@@ -143,26 +153,26 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             endpoint = config.endpoint.trim(),
             model = config.model.trim(),
             apiKey = config.apiKey.trim(),
-            preferSecondary = config.preferSecondary && config.isConfigured,
+            autoFallback = false,
+            preferSecondary = config.isConfigured,
         )
         secondaryStore.save(normalized)
-        val engineLabel = if (normalized.isConfigured && normalized.preferSecondary) {
-            normalized.provider.label
+        val refreshedKeys = secondaryStore.loadKeysByFamily()
+        val statusMsg = if (normalized.isConfigured) {
+            "${normalized.provider.shortLabel} configurado (${normalized.model})."
         } else {
-            "Firebase IA"
-        }
-        val statusMsg = when {
-            normalized.isConfigured && normalized.preferSecondary ->
-                "Motor principal cambiado a ${normalized.provider.label}."
-            normalized.isConfigured && normalized.autoFallback ->
-                "Respaldo automático activado con ${normalized.provider.label}."
-            else ->
-                "Configuración de motores de IA guardada."
+            "Configuración guardada. Falta la clave API de ${normalized.provider.shortLabel}."
         }
         _uiState.update {
             it.copy(
                 secondaryConfig = normalized,
-                lastUsedEngine = engineLabel,
+                savedKeysByFamily = refreshedKeys,
+                lastUsedEngine = normalized.provider.label,
+                chatStatus = if (normalized.isConfigured) {
+                    "ACTIVO · ${normalized.provider.shortLabel.uppercase()}"
+                } else {
+                    "CONFIGURÁ TU CLAVE DE IA"
+                },
                 showAiEngineDialog = false,
                 testingSecondary = false,
                 secondaryTestStatus = null,
@@ -172,14 +182,20 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun clearSecondaryKey() {
-        secondaryStore.clearKey()
+    fun clearSecondaryKey(family: String = _uiState.value.secondaryConfig.provider.family) {
+        secondaryStore.clearKey(family)
         val cleared = secondaryStore.load()
+        val refreshedKeys = secondaryStore.loadKeysByFamily()
         _uiState.update {
             it.copy(
                 secondaryConfig = cleared,
-                lastUsedEngine = "Firebase IA",
-                secondaryTestStatus = "Clave eliminada del dispositivo.",
+                savedKeysByFamily = refreshedKeys,
+                chatStatus = if (cleared.isConfigured) {
+                    "ACTIVO · ${cleared.provider.shortLabel.uppercase()}"
+                } else {
+                    "CONFIGURÁ TU CLAVE DE IA"
+                },
+                secondaryTestStatus = "Clave de ${if (family == "GEMINI") "Gemini" else "DeepSeek"} eliminada del dispositivo.",
                 secondaryTestSuccess = null,
             )
         }
@@ -216,6 +232,70 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+    }
+
+    // ---- AI SKILLS ----
+
+    private fun updateSkills(next: List<AiSkill>, notice: String? = null) {
+        skillsStore.save(next)
+        _uiState.update {
+            it.copy(
+                skills = next,
+                snackbarMessage = notice ?: it.snackbarMessage,
+            )
+        }
+    }
+
+    fun toggleSkill(skillId: String) {
+        val next = _uiState.value.skills.map { skill ->
+            if (skill.id == skillId) skill.copy(enabled = !skill.enabled) else skill
+        }
+        updateSkills(next)
+    }
+
+    fun addCustomSkill(name: String, instructions: String, scope: SkillScope) {
+        val cleanName = name.trim()
+        val cleanInst = instructions.trim().take(MAX_SKILL_CHARS)
+        if (cleanName.isBlank() || cleanInst.isBlank()) {
+            showMessage("Escribí un nombre y las instrucciones de la habilidad.")
+            return
+        }
+        val created = AiSkill(
+            name = cleanName,
+            description = if (scope == SkillScope.CHAT_ONLY) "Solo chat" else "Chat y manuales",
+            instructions = cleanInst,
+            scope = scope,
+            isBuiltIn = false,
+            enabled = true,
+        )
+        updateSkills(_uiState.value.skills + created, notice = "Habilidad \"$cleanName\" agregada.")
+    }
+
+    fun updateCustomSkill(skillId: String, name: String, instructions: String, scope: SkillScope) {
+        val cleanName = name.trim()
+        val cleanInst = instructions.trim().take(MAX_SKILL_CHARS)
+        if (cleanName.isBlank() || cleanInst.isBlank()) {
+            showMessage("Escribí un nombre y las instrucciones de la habilidad.")
+            return
+        }
+        val next = _uiState.value.skills.map { skill ->
+            if (skill.id == skillId && !skill.isBuiltIn) {
+                skill.copy(
+                    name = cleanName,
+                    description = if (scope == SkillScope.CHAT_ONLY) "Solo chat" else "Chat y manuales",
+                    instructions = cleanInst,
+                    scope = scope,
+                )
+            } else {
+                skill
+            }
+        }
+        updateSkills(next, notice = "Habilidad \"$cleanName\" actualizada.")
+    }
+
+    fun deleteCustomSkill(skillId: String) {
+        val next = _uiState.value.skills.filterNot { !it.isBuiltIn && it.id == skillId }
+        updateSkills(next, notice = "Habilidad eliminada.")
     }
 
     fun selectTab(tab: AppTab) {
@@ -370,22 +450,21 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startAutonomousManual() {
         val current = _uiState.value.activeManual
-        if (current.idea.isBlank()) {
+        if (current.idea.isBlank() && current.chapters.isEmpty()) {
             showMessage("Escribí de qué trata tu manual para empezar.")
             return
         }
         if (_uiState.value.pipeline.isRunning) return
-        val primaryAvailable = isFirebaseInitialized(getApplication())
-        val secondaryConfig = _uiState.value.secondaryConfig
-        if (!primaryAvailable && !secondaryConfig.isConfigured) {
-            val msg = "Firebase no está incluido en este APK y DeepSeek no está configurado. " +
-                "Tocá 'Configurar DeepSeek' para ingresar tu clave API y continuar."
+        val aiConfig = _uiState.value.secondaryConfig
+        val activeSkills = _uiState.value.skills
+        if (!aiConfig.isConfigured) {
+            val msg = "Configurá tu clave API de DeepSeek o Gemini para generar o retomar este manual."
             _uiState.update {
                 it.copy(
                     pipeline = PipelineState(
                         isRunning = false,
                         phase = PipelinePhase.ERROR,
-                        statusTitle = "Sin motor de IA disponible",
+                        statusTitle = "Motor de IA sin configurar",
                         errorMessage = msg,
                     ),
                     snackbarMessage = msg,
@@ -396,83 +475,86 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
         pipelineJob = viewModelScope.launch {
             try {
-                // Stage 1: Research in internet + local library
-                _uiState.update {
-                    it.copy(
-                        pipeline = PipelineState(
-                            isRunning = true,
-                            phase = PipelinePhase.RESEARCHING,
-                            statusTitle = "Investigando en internet...",
-                            statusDetail = "Buscando fuentes confiables y datos clave sobre el tema",
-                            progress = 0.08f,
-                        ),
-                    )
-                }
+                var working = current
+                val isResuming = working.researchSummary.isNotBlank() || working.chapters.isNotEmpty()
 
-                val libFragments = if (current.useLibrary) {
-                    withContext(Dispatchers.IO) {
-                        val passages = libraryManager.passages()
-                        Retrieval.search(current.idea, passages, limit = 5)
-                            .joinToString("\n") { "[${it.book}] ${it.text}" }
+                // Stage 1: Research (skip if already generated for this manual)
+                if (working.researchSummary.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            pipeline = PipelineState(
+                                isRunning = true,
+                                phase = PipelinePhase.RESEARCHING,
+                                statusTitle = "Preparando base de investigación...",
+                                statusDetail = "Organizando principios, buenas prácticas y puntos clave",
+                                progress = 0.08f,
+                            ),
+                        )
                     }
-                } else ""
 
-                val onEngineUsed: (String) -> Unit = { engine ->
-                    _uiState.update { it.copy(lastUsedEngine = engine) }
-                }
+                    val libFragments = if (working.useLibrary) {
+                        withContext(Dispatchers.IO) {
+                            val passages = libraryManager.passages()
+                            Retrieval.search(working.idea, passages, limit = 5)
+                                .joinToString("\n") { "[${it.book}] ${it.text}" }
+                        }
+                    } else ""
 
-                val research = aiEngine.researchTopic(
-                    idea = current.idea,
-                    audience = current.audience,
-                    language = current.language,
-                    libraryFragments = libFragments,
-                    secondaryConfig = secondaryConfig,
-                    isPrimaryAvailable = primaryAvailable,
-                    onEngineUsed = onEngineUsed,
-                )
-
-                var working = current.copy(
-                    researchSummary = research.report,
-                    sources = (current.sources + research.sources).distinctBy { it.url },
-                )
-                withContext(Dispatchers.IO) { persistActive(working) }
-
-                // Stage 2: Build structured editorial outline
-                _uiState.update {
-                    it.copy(
-                        pipeline = PipelineState(
-                            isRunning = true,
-                            phase = PipelinePhase.OUTLINING,
-                            statusTitle = "Diseñando índice editorial...",
-                            statusDetail = if (research.sources.isNotEmpty()) {
-                                "${research.sources.size} fuentes encontradas · organizando capítulos"
-                            } else {
-                                "Motor: ${it.lastUsedEngine} · organizando capítulos"
-                            },
-                            progress = 0.22f,
-                        ),
+                    val research = aiEngine.researchTopic(
+                        idea = working.idea,
+                        audience = working.audience,
+                        language = working.language,
+                        libraryFragments = libFragments,
+                        config = aiConfig,
+                        skills = activeSkills,
                     )
+
+                    working = working.copy(
+                        researchSummary = research.report,
+                        sources = (working.sources + research.sources).distinctBy { it.url },
+                    )
+                    withContext(Dispatchers.IO) { persistActive(working) }
                 }
 
-                val outline = aiEngine.buildOutline(
-                    project = working,
-                    researchReport = research.report,
-                    secondaryConfig = secondaryConfig,
-                    isPrimaryAvailable = primaryAvailable,
-                    onEngineUsed = onEngineUsed,
-                )
-                working = working.copy(
-                    title = working.title.ifBlank { outline.title },
-                    subtitle = outline.subtitle,
-                    chapters = outline.chapters,
-                    approvedAt = null,
-                )
-                withContext(Dispatchers.IO) { persistActive(working) }
+                // Stage 2: Build structured editorial outline (skip if already generated)
+                if (working.chapters.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            pipeline = PipelineState(
+                                isRunning = true,
+                                phase = PipelinePhase.OUTLINING,
+                                statusTitle = if (isResuming) {
+                                    "Retomando: diseñando índice editorial..."
+                                } else {
+                                    "Diseñando índice editorial..."
+                                },
+                                statusDetail = "Motor: ${aiConfig.provider.label} · organizando capítulos",
+                                progress = 0.22f,
+                            ),
+                        )
+                    }
+
+                    val outline = aiEngine.buildOutline(
+                        project = working,
+                        researchReport = working.researchSummary,
+                        config = aiConfig,
+                        skills = activeSkills,
+                    )
+                    working = working.copy(
+                        title = working.title.ifBlank { outline.title },
+                        subtitle = outline.subtitle,
+                        chapters = outline.chapters,
+                        approvedAt = null,
+                    )
+                    withContext(Dispatchers.IO) { persistActive(working) }
+                }
 
                 val total = working.chapters.size
-                // Stage 3: Draft every chapter autonomously with streaming preview
+                // Stage 3: Draft ONLY empty chapters, remembering headings from already-written chapters
                 for (i in 0 until total) {
                     val ch = working.chapters[i]
+                    if (ch.body.isNotBlank()) continue
+
                     val baseProgress = 0.25f + (i.toFloat() / total) * 0.50f
                     _uiState.update {
                         it.copy(
@@ -480,8 +562,12 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                             pipeline = PipelineState(
                                 isRunning = true,
                                 phase = PipelinePhase.WRITING_CHAPTER,
-                                statusTitle = "Redactando capítulo ${i + 1} de $total",
-                                statusDetail = ch.title,
+                                statusTitle = if (isResuming) {
+                                    "Retomando capítulo ${i + 1} de $total"
+                                } else {
+                                    "Redactando capítulo ${i + 1} de $total"
+                                },
+                                statusDetail = "${ch.title} · memoria de subtítulos activa",
                                 currentChapterIndex = i + 1,
                                 totalChapters = total,
                                 progress = baseProgress,
@@ -501,11 +587,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     val draftText = aiEngine.draftChapterStream(
                         project = working,
                         chapterIndex = i,
-                        researchReport = research.report,
+                        researchReport = working.researchSummary,
                         libraryFragments = chFragments,
-                        secondaryConfig = secondaryConfig,
-                        isPrimaryAvailable = primaryAvailable,
-                        onEngineUsed = onEngineUsed,
+                        config = aiConfig,
+                        skills = activeSkills,
                     ) { partial ->
                         _uiState.update { st ->
                             st.copy(pipeline = st.pipeline.copy(livePreview = partial))
@@ -518,10 +603,15 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     withContext(Dispatchers.IO) { persistActive(working) }
                 }
 
-                // Stage 4: Automatic proofread pass on every chapter
+                // Stage 4: Proofread ONLY chapters not yet EDITED or APPROVED
                 for (i in 0 until total) {
                     val ch = working.chapters[i]
-                    if (ch.body.isBlank()) continue
+                    if (ch.body.isBlank() ||
+                        ch.status == ChapterStatus.EDITED ||
+                        ch.status == ChapterStatus.APPROVED
+                    ) {
+                        continue
+                    }
                     val baseProgress = 0.76f + (i.toFloat() / total) * 0.22f
                     _uiState.update {
                         it.copy(
@@ -543,21 +633,22 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         text = ch.body,
                         mode = EnhanceMode.CORREGIR,
                         language = working.language,
-                        secondaryConfig = secondaryConfig,
-                        isPrimaryAvailable = primaryAvailable,
-                        onEngineUsed = onEngineUsed,
+                        config = aiConfig,
+                        skills = activeSkills,
                     )
-                    // Keep edited version only if length stays sensible (safety guard from original Autor.kt)
-                    if (polished.length in (ch.body.length * 7 / 10)..(ch.body.length * 13 / 10 + 120)) {
-                        val updatedChapters = working.chapters.toMutableList()
+                    // Keep edited version as long as it didn't collapse to a tiny fragment (no upper word cap)
+                    val updatedChapters = working.chapters.toMutableList()
+                    if (polished.length >= ch.body.length * 6 / 10) {
                         updatedChapters[i] = ch.copy(
                             previousBody = ch.body,
                             body = polished,
                             status = ChapterStatus.EDITED,
                         )
-                        working = working.copy(chapters = updatedChapters)
-                        withContext(Dispatchers.IO) { persistActive(working) }
+                    } else {
+                        updatedChapters[i] = ch.copy(status = ChapterStatus.EDITED)
                     }
+                    working = working.copy(chapters = updatedChapters)
+                    withContext(Dispatchers.IO) { persistActive(working) }
                 }
 
                 _uiState.update {
@@ -568,7 +659,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                             isRunning = false,
                             phase = PipelinePhase.READY_FOR_APPROVAL,
                             statusTitle = "Borrador listo para tu aprobación",
-                            statusDetail = "${working.chapters.size} capítulos redactados · ${working.totalWords} palabras · ${working.sources.size} fuentes",
+                            statusDetail = "${working.chapters.size} capítulos redactados · ${working.totalWords} palabras",
                             progress = 1f,
                         ),
                         snackbarMessage = "Borrador terminado. Revisalo y tocá 'Aprobar y maquetar'.",
@@ -581,21 +672,21 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                             isRunning = false,
                             phase = PipelinePhase.IDLE,
                             statusTitle = "Proceso detenido",
-                            statusDetail = "Todo lo redactado hasta este punto quedó guardado.",
+                            statusDetail = "Todo lo redactado quedó guardado. Al volver a tocar el botón retomará desde aquí.",
                         ),
-                        snackbarMessage = "Proceso detenido. Lo ya escrito quedó guardado.",
+                        snackbarMessage = "Proceso detenido. Podés retomarlo cuando quieras.",
                     )
                 }
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Autonomous manual pipeline failed", e)
-                val msg = describeFirebaseError(e, "No se pudo completar la generación.")
+                val msg = describeAiError(e, "No se pudo completar la generación.")
                 _uiState.update {
                     it.copy(
                         pipeline = PipelineState(
                             isRunning = false,
                             phase = PipelinePhase.ERROR,
-                            statusTitle = "Se interrumpió el proceso",
+                            statusTitle = "Se interrumpió el proceso (avance guardado)",
                             errorMessage = msg,
                         ),
                         snackbarMessage = msg,
@@ -686,12 +777,13 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             showMessage("Este capítulo todavía está vacío.")
             return
         }
-        val primaryAvailable = isFirebaseInitialized(getApplication())
-        val secondaryConfig = _uiState.value.secondaryConfig
-        if (!primaryAvailable && !secondaryConfig.isConfigured) {
-            showMessage("No hay un motor de IA disponible. Configurá un motor secundario en la cabecera.")
+        val aiConfig = _uiState.value.secondaryConfig
+        if (!aiConfig.isConfigured) {
+            showMessage("Configurá tu clave API de DeepSeek o Gemini en los ajustes de IA.")
+            openAiEngineDialog()
             return
         }
+        val activeSkills = _uiState.value.skills
         viewModelScope.launch {
             _uiState.update { it.copy(chapterBusyId = ch.id) }
             try {
@@ -699,9 +791,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     text = ch.body,
                     mode = mode,
                     language = manual.language,
-                    secondaryConfig = secondaryConfig,
-                    isPrimaryAvailable = primaryAvailable,
-                    onEngineUsed = { engine -> _uiState.update { it.copy(lastUsedEngine = engine) } },
+                    config = aiConfig,
+                    skills = activeSkills,
                 )
                 val list = manual.chapters.toMutableList()
                 list[index] = ch.copy(
@@ -715,7 +806,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chapter enhance failed", e)
-                showMessage("Error al mejorar capítulo: ${describeFirebaseError(e, "No se pudo conectar con el motor de IA.")}")
+                showMessage("Error al mejorar capítulo: ${describeAiError(e, "No se pudo conectar con ${aiConfig.provider.shortLabel}.")}")
             } finally {
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
@@ -726,12 +817,13 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val manual = _uiState.value.activeManual
         if (index !in manual.chapters.indices) return
         val ch = manual.chapters[index]
-        val primaryAvailable = isFirebaseInitialized(getApplication())
-        val secondaryConfig = _uiState.value.secondaryConfig
-        if (!primaryAvailable && !secondaryConfig.isConfigured) {
-            showMessage("No hay un motor de IA disponible. Configurá un motor secundario en la cabecera.")
+        val aiConfig = _uiState.value.secondaryConfig
+        if (!aiConfig.isConfigured) {
+            showMessage("Configurá tu clave API de DeepSeek o Gemini en los ajustes de IA.")
+            openAiEngineDialog()
             return
         }
+        val activeSkills = _uiState.value.skills
         viewModelScope.launch {
             _uiState.update { it.copy(chapterBusyId = ch.id) }
             try {
@@ -746,9 +838,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     chapterIndex = index,
                     researchReport = manual.researchSummary,
                     libraryFragments = libFragments,
-                    secondaryConfig = secondaryConfig,
-                    isPrimaryAvailable = primaryAvailable,
-                    onEngineUsed = { engine -> _uiState.update { it.copy(lastUsedEngine = engine) } },
+                    config = aiConfig,
+                    skills = activeSkills,
                 ) {}
                 val list = manual.chapters.toMutableList()
                 list[index] = ch.copy(
@@ -762,7 +853,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chapter regeneration failed", e)
-                showMessage("No se pudo regenerar: ${describeFirebaseError(e, "No se pudo conectar con el motor de IA.")}")
+                showMessage("No se pudo regenerar: ${describeAiError(e, "No se pudo conectar con ${aiConfig.provider.shortLabel}.")}")
             } finally {
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
@@ -976,13 +1067,13 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun sendChatMessage(rawPrompt: String) {
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty() || _uiState.value.chatBusy) return
-        val primaryAvailable = isFirebaseInitialized(getApplication())
-        val secondaryConfig = _uiState.value.secondaryConfig
-        if (!primaryAvailable && !secondaryConfig.isConfigured) {
-            showMessage("No hay un motor de IA disponible. Tocá el ícono de ajustes para configurar un motor secundario.")
+        val aiConfig = _uiState.value.secondaryConfig
+        if (!aiConfig.isConfigured) {
+            showMessage("Configurá tu clave API de DeepSeek o Gemini para usar el chat.")
             openAiEngineDialog()
             return
         }
+        val activeSkills = _uiState.value.skills
         val historySnapshot = _uiState.value.chatMessages
         val userMsg = ChatMessage(isJarvis = false, text = prompt)
         val placeholderId = "streaming_${System.currentTimeMillis()}"
@@ -992,12 +1083,11 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 chatMessages = it.chatMessages + userMsg + placeholder,
                 chatBusy = true,
-                chatStatus = "INVESTIGANDO Y RAZONANDO...",
+                chatStatus = "RAZONANDO VÍA ${aiConfig.provider.shortLabel.uppercase()}...",
             )
         }
 
         chatJob = viewModelScope.launch {
-            var usedEngine = _uiState.value.lastUsedEngine
             try {
                 val (libText, consultedBooks) = if (_uiState.value.useLibraryInChat) {
                     withContext(Dispatchers.IO) {
@@ -1012,17 +1102,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     history = historySnapshot,
                     prompt = prompt,
                     libraryFragments = libText,
-                    secondaryConfig = secondaryConfig,
-                    isPrimaryAvailable = primaryAvailable,
-                    onEngineUsed = { engine ->
-                        usedEngine = engine
-                        _uiState.update {
-                            it.copy(
-                                lastUsedEngine = engine,
-                                chatStatus = "RESPONDIENDO VÍA ${engine.uppercase()}...",
-                            )
-                        }
-                    },
+                    config = aiConfig,
+                    skills = activeSkills,
                 ) { partial ->
                     _uiState.update { state ->
                         state.copy(
@@ -1042,7 +1123,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     state.copy(
                         chatMessages = updated,
                         chatBusy = false,
-                        chatStatus = "ACTIVO · ${usedEngine.uppercase()}",
+                        chatStatus = "ACTIVO · ${aiConfig.provider.shortLabel.uppercase()}",
                     )
                 }
                 if (_uiState.value.ttsEnabled) voice.speak(finalReply)
@@ -1058,7 +1139,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Chat error", e)
-                val errMsg = describeFirebaseError(e, "No pude conectar con el motor de IA.")
+                val errMsg = describeAiError(e, "No pude conectar con ${aiConfig.provider.shortLabel}.")
                 _uiState.update { state ->
                     val updated = state.chatMessages.map { m ->
                         if (m.id == placeholderId) m.copy(text = "Error: $errMsg") else m

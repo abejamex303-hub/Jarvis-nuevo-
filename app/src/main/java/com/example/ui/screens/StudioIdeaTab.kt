@@ -201,7 +201,7 @@ fun StudioIdeaTab(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "CONFIGURAR DEEPSEEK",
+                                    text = "CONFIGURAR IA (DEEPSEEK / GEMINI)",
                                     color = ResearchCyan,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
@@ -313,22 +313,27 @@ fun StudioIdeaTab(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Extensión orientativa",
+                            text = "Capítulos orientativos",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         StatusBadge(
-                            text = "${manual.targetPages} PÁGS · ${(manual.targetPages / 4).coerceIn(4, 8)} CAPS.",
+                            text = "${(manual.targetPages / 4).coerceIn(4, 10)} CAPS · SIN LÍMITE",
                             containerColor = EditorialGold.copy(alpha = 0.14f),
                             contentColor = EditorialGold,
                         )
                     }
+                    Text(
+                        text = "Sin límite fijo de palabras: JARVIS desarrolla cada capítulo con la profundidad necesaria.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Slider(
                         value = manual.targetPages.toFloat(),
                         onValueChange = { onTargetPagesChange(it.roundToInt()) },
                         enabled = !pipeline.isRunning,
-                        valueRange = 8f..40f,
-                        steps = 7,
+                        valueRange = 16f..40f,
+                        steps = 5,
                         colors = SliderDefaults.colors(
                             thumbColor = EditorialGold,
                             activeTrackColor = EditorialGold,
@@ -374,17 +379,28 @@ fun StudioIdeaTab(
         }
 
         item {
-            GradientPrimaryButton(
-                text = if (manual.chapters.isEmpty()) {
-                    "INVESTIGAR Y ESCRIBIR BORRADOR"
-                } else {
-                    "VOLVER A INVESTIGAR Y GENERAR"
-                },
-                icon = Icons.Outlined.AutoAwesome,
-                enabled = !pipeline.isRunning && manual.idea.isNotBlank(),
-                onClick = onStartAutonomous,
-                modifier = Modifier.testTag("start_autonomous_button"),
-            )
+            val hasProgress = manual.researchSummary.isNotBlank() || manual.chapters.isNotEmpty()
+            val pendingDrafts = manual.chapters.count { it.body.isBlank() }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GradientPrimaryButton(
+                    text = when {
+                        !hasProgress -> "INVESTIGAR Y ESCRIBIR BORRADOR"
+                        pendingDrafts > 0 -> "RETOMAR GENERACIÓN ($pendingDrafts PEND.)"
+                        else -> "REVISAR Y COMPLETAR MANUAL"
+                    },
+                    icon = Icons.Outlined.AutoAwesome,
+                    enabled = !pipeline.isRunning && (manual.idea.isNotBlank() || manual.chapters.isNotEmpty()),
+                    onClick = onStartAutonomous,
+                    modifier = Modifier.testTag("start_autonomous_button"),
+                )
+                if (hasProgress) {
+                    Text(
+                        text = "Memoria activa: retoma donde quedó sin repetir la investigación ni los capítulos ya escritos. Para cambiar la idea, creá un manual nuevo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

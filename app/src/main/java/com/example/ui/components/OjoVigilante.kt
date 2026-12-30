@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import com.example.R
 import com.example.ui.theme.EditorialGold
 import com.example.ui.theme.ObsidianCanvas
+import com.example.ui.theme.OverlordCrimson
 import com.example.ui.theme.SurfaceOutlineBright
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -260,20 +261,22 @@ fun OjoVigilante(
             ),
         )
 
-        // Moving iris core, mechanical pupil shutter, and spark clipped cleanly inside the visor slit
+        // Moving iris core, mechanical crimson pupil shutter, and spark clipped cleanly inside the visor slit
+        val coreThreatColor = OverlordCrimson
         clipPath(slitPath) {
-            val coreR = r * 0.62f
+            val coreR = r * 0.64f
             drawCircle(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
                         0f to Color.White,
-                        (0.38f * pulse).coerceIn(0.22f, 0.72f) to accentColor,
+                        (0.32f * pulse).coerceIn(0.2f, 0.6f) to coreThreatColor,
+                        0.72f to accentColor,
                         1f to Color.Transparent,
                     ),
                     center = Offset(irisX, irisY),
-                    radius = coreR * 1.45f,
+                    radius = coreR * 1.55f,
                 ),
-                radius = coreR * 1.45f,
+                radius = coreR * 1.55f,
                 center = Offset(irisX, irisY),
             )
 
@@ -295,17 +298,29 @@ fun OjoVigilante(
             )
         }
 
+        // Sharp angular crown brow peak reinforcing the villain silhouette
+        val browPeak = Path().apply {
+            moveTo(cx - r * 0.95f, cy - h * 0.96f)
+            lineTo(cx, cy - h * 0.56f)
+            lineTo(cx + r * 0.95f, cy - h * 0.96f)
+        }
+        drawPath(
+            path = browPeak,
+            color = accentColor.copy(alpha = 0.9f),
+            style = Stroke(width = (r * 0.1f).coerceAtLeast(1.4f), cap = StrokeCap.Square),
+        )
+
         // Horizontal anamorphic laser flare sweeping with the iris
-        val flareHalfW = r * (2.0f + if (isActive) 0.55f * pulse else 0.1f)
+        val flareHalfW = r * (2.05f + if (isActive) 0.55f * pulse else 0.12f)
         drawLine(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, accentColor, Color.White, accentColor, Color.Transparent),
+                colors = listOf(Color.Transparent, accentColor, coreThreatColor, Color.White, coreThreatColor, accentColor, Color.Transparent),
                 startX = irisX - flareHalfW,
                 endX = irisX + flareHalfW,
             ),
             start = Offset((irisX - flareHalfW).coerceAtLeast(cx - w * 1.05f), irisY),
             end = Offset((irisX + flareHalfW).coerceAtMost(cx + w * 1.05f), irisY),
-            strokeWidth = (r * 0.13f).coerceAtLeast(1.8f),
+            strokeWidth = (r * 0.14f).coerceAtLeast(1.9f),
             cap = StrokeCap.Round,
         )
     }

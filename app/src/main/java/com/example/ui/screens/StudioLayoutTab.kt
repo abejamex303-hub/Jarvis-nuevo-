@@ -316,7 +316,7 @@ fun StudioLayoutTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(CutCornerShape(10.dp))
-                                .background(Color(0xFF07090D))
+                                .background(Color(0xFF090611))
                                 .border(1.dp, SurfaceOutline, CutCornerShape(10.dp))
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center,

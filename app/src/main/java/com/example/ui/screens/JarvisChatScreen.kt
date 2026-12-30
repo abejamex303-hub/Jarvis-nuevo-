@@ -64,6 +64,10 @@ import com.example.R
 import com.example.core.ChatMessage
 import com.example.ui.components.OjoVigilante
 import com.example.ui.theme.ApprovedLime
+import com.example.ui.theme.ArmorDisabledBorder
+import com.example.ui.theme.ArmorDisabledBottom
+import com.example.ui.theme.ArmorDisabledInk
+import com.example.ui.theme.ArmorDisabledTop
 import com.example.ui.theme.EditorialGold
 import com.example.ui.theme.EditorialGoldBright
 import com.example.ui.theme.EditorialGoldDeep
@@ -127,7 +131,7 @@ fun JarvisChatScreen(
                         Brush.verticalGradient(
                             listOf(
                                 SurfaceCardSolid.copy(alpha = 0.94f),
-                                Color(0xF0080A0F),
+                                Color(0xF0090611),
                             ),
                         ),
                     )
@@ -238,9 +242,9 @@ fun JarvisChatScreen(
                         )
                     }
                     val bgBrush = if (msg.isJarvis) {
-                        Brush.verticalGradient(listOf(Color(0xF015111A), Color(0xF00B0D12)))
+                        Brush.verticalGradient(listOf(Color(0xF21D1333), Color(0xF20D0916)))
                     } else {
-                        Brush.verticalGradient(listOf(Color(0xF0141E2B), Color(0xF00D141F)))
+                        Brush.verticalGradient(listOf(Color(0xF2171B2C), Color(0xF20E101C)))
                     }
 
                     Row(
@@ -388,12 +392,12 @@ fun JarvisChatScreen(
                                 if (canSend) {
                                     Brush.linearGradient(listOf(EditorialGoldBright, EditorialGold, EditorialGoldDeep))
                                 } else {
-                                    Brush.linearGradient(listOf(Color(0xFF1E2533), Color(0xFF151B26)))
+                                    Brush.linearGradient(listOf(ArmorDisabledTop, ArmorDisabledBottom))
                                 },
                             )
                             .border(
                                 0.8.dp,
-                                if (canSend) Color.White.copy(alpha = 0.4f) else Color(0xFF2E384B),
+                                if (canSend) Color.White.copy(alpha = 0.4f) else ArmorDisabledBorder,
                                 sendShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -412,7 +416,7 @@ fun JarvisChatScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Send,
                                 contentDescription = stringResource(R.string.cd_send_message),
-                                tint = if (canSend) EditorialGoldOn else Color(0xFF6B768C),
+                                tint = if (canSend) EditorialGoldOn else ArmorDisabledInk,
                                 modifier = Modifier.size(20.dp),
                             )
                         }

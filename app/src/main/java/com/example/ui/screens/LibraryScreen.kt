@@ -63,10 +63,10 @@ import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.SurfaceCardSolid
 
 private val VaultPalettes = listOf(
-    Color(0xFF1A2433) to Color(0xFFFF2442),
-    Color(0xFF142230) to Color(0xFF5BD4FF),
-    Color(0xFF122824) to Color(0xFF2CE6A8),
-    Color(0xFF281620) to Color(0xFFFFAB2E),
+    Color(0xFF24143B) to Color(0xFFB438FF),
+    Color(0xFF17182B) to Color(0xFF7AD8FF),
+    Color(0xFF2D1022) to Color(0xFFFF274E),
+    Color(0xFF112627) to Color(0xFF32F0B4),
 )
 
 @Composable
@@ -94,7 +94,7 @@ fun LibraryScreen(
             item {
                 val shape = CutCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 4.dp, bottomStart = 4.dp)
                 val previewPainter = if (LocalInspectionMode.current) {
-                    painterResource(R.drawable.img_villain_vault_1798609011306)
+                    painterResource(R.drawable.img_decepticon_vault_1798667554497)
                 } else {
                     null
                 }
@@ -105,7 +105,7 @@ fun LibraryScreen(
                         .background(SurfaceCardSolid)
                         .border(
                             1.1.dp,
-                            Brush.linearGradient(listOf(EditorialGold.copy(alpha = 0.7f), GlassTopHighlight, GlassBottomFade)),
+                            Brush.linearGradient(listOf(EditorialGold.copy(alpha = 0.85f), GlassTopHighlight, OverlordCrimson.copy(alpha = 0.4f))),
                             shape,
                         )
                         .drawWithContent {
@@ -117,7 +117,7 @@ fun LibraryScreen(
                         },
                 ) {
                     AsyncImage(
-                        model = R.drawable.img_villain_vault_1798609011306,
+                        model = R.drawable.img_decepticon_vault_1798667554497,
                         contentDescription = "Bóveda de archivos",
                         placeholder = previewPainter,
                         error = previewPainter,
