@@ -27,6 +27,12 @@ enum class SecondaryProvider(
     val defaultModel: String,
     val hint: String,
 ) {
+    DEEPSEEK(
+        label = "DeepSeek",
+        defaultEndpoint = "https://api.deepseek.com/chat/completions",
+        defaultModel = "deepseek-flash",
+        hint = "Claves en platform.deepseek.com",
+    ),
     GROQ(
         label = "Groq",
         defaultEndpoint = "https://api.groq.com/openai/v1/chat/completions",
@@ -54,9 +60,9 @@ enum class SecondaryProvider(
 }
 
 data class SecondaryAiConfig(
-    val provider: SecondaryProvider = SecondaryProvider.GROQ,
-    val endpoint: String = SecondaryProvider.GROQ.defaultEndpoint,
-    val model: String = SecondaryProvider.GROQ.defaultModel,
+    val provider: SecondaryProvider = SecondaryProvider.DEEPSEEK,
+    val endpoint: String = SecondaryProvider.DEEPSEEK.defaultEndpoint,
+    val model: String = SecondaryProvider.DEEPSEEK.defaultModel,
     val apiKey: String = "",
     val autoFallback: Boolean = true,
     val preferSecondary: Boolean = false,
@@ -72,8 +78,8 @@ class SecondaryAiStore(context: Context) {
 
     fun load(): SecondaryAiConfig {
         val provider = runCatching {
-            SecondaryProvider.valueOf(prefs.getString(KEY_PROVIDER, SecondaryProvider.GROQ.name).orEmpty())
-        }.getOrDefault(SecondaryProvider.GROQ)
+            SecondaryProvider.valueOf(prefs.getString(KEY_PROVIDER, SecondaryProvider.DEEPSEEK.name).orEmpty())
+        }.getOrDefault(SecondaryProvider.DEEPSEEK)
         val endpoint = prefs.getString(KEY_ENDPOINT, provider.defaultEndpoint).orEmpty()
         val model = prefs.getString(KEY_MODEL, provider.defaultModel).orEmpty()
         val apiKey = prefs.getString(KEY_API_KEY, "").orEmpty()
@@ -155,6 +161,10 @@ class SecondaryAiClient {
             .put("messages", jsonMessages)
             .put("max_tokens", maxTokens)
             .put("temperature", if (jsonMode) 0.2 else 0.6)
+        // DeepSeek razona por defecto y eso consume max_tokens.
+        if (config.provider == SecondaryProvider.DEEPSEEK) {
+            payload.put("thinking", JSONObject().put("type", "disabled"))
+        }
         if (jsonMode) {
             payload.put("response_format", JSONObject().put("type", "json_object"))
         }
