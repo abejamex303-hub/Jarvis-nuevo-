@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS 4.0",
+  "description": "Asistente editorial en español con biblioteca local de manuales (PDF, EPUB, DOCX, ODT, TXT) y estudio para investigar, redactar, editar y exportar libros a PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

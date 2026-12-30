@@ -1,0 +1,365 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.core.ManualProject
+import com.example.core.ManualTone
+import com.example.core.PipelinePhase
+import com.example.core.PipelineState
+import com.example.ui.components.EditorialCard
+import com.example.ui.components.GradientPrimaryButton
+import com.example.ui.components.OjoVigilante
+import com.example.ui.components.SectionEyebrow
+import com.example.ui.components.StatusBadge
+import com.example.ui.theme.EditorialGold
+import com.example.ui.theme.OverlordCrimson
+import com.example.ui.theme.OverlordCrimsonContainer
+import com.example.ui.theme.ResearchCyan
+import com.example.ui.theme.ResearchCyanContainer
+import com.example.ui.theme.SurfaceOutline
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StudioIdeaTab(
+    manual: ManualProject,
+    pipeline: PipelineState,
+    libraryCount: Int,
+    onIdeaChange: (String) -> Unit,
+    onTitleChange: (String) -> Unit,
+    onAuthorChange: (String) -> Unit,
+    onAudienceChange: (String) -> Unit,
+    onLanguageChange: (String) -> Unit,
+    onToneChange: (ManualTone) -> Unit,
+    onTargetPagesChange: (Int) -> Unit,
+    onUseLibraryChange: (Boolean) -> Unit,
+    onStartAutonomous: () -> Unit,
+    onStopPipeline: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // Dramatic live AI research & writing console
+        item {
+            AnimatedVisibility(visible = pipeline.isRunning || pipeline.phase == PipelinePhase.ERROR) {
+                EditorialCard(
+                    borderColor = if (pipeline.phase == PipelinePhase.ERROR) OverlordCrimson else ResearchCyan,
+                    containerColor = if (pipeline.phase == PipelinePhase.ERROR) {
+                        OverlordCrimsonContainer
+                    } else {
+                        ResearchCyanContainer
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                OjoVigilante(
+                                    isActive = pipeline.isRunning,
+                                    modifier = Modifier.size(width = 44.dp, height = 26.dp),
+                                )
+                                StatusBadge(
+                                    text = if (pipeline.isRunning) "TRABAJANDO" else "ATENCIÓN",
+                                    containerColor = if (pipeline.isRunning) EditorialGold else OverlordCrimson,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                            if (pipeline.isRunning) {
+                                Text(
+                                    text = "${(pipeline.progress * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = EditorialGold,
+                                )
+                            }
+                        }
+                        Text(
+                            text = pipeline.statusTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = pipeline.errorMessage ?: pipeline.statusDetail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (pipeline.isRunning) {
+                            LinearProgressIndicator(
+                                progress = { pipeline.progress.coerceIn(0.05f, 1f) },
+                                color = EditorialGold,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
+                            )
+                            if (pipeline.livePreview.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.background.copy(alpha = 0.72f),
+                                    border = BorderStroke(1.dp, SurfaceOutline),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = pipeline.livePreview.takeLast(320),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 6,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(12.dp),
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = onStopPipeline,
+                                border = BorderStroke(1.dp, OverlordCrimson),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("stop_pipeline_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.StopCircle,
+                                    contentDescription = null,
+                                    tint = OverlordCrimson,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "DETENER Y GUARDAR AVANCE",
+                                    color = OverlordCrimson,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            EditorialCard {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SectionEyebrow("¿DE QUÉ TRATA TU MANUAL?", accent = EditorialGold)
+                    OutlinedTextField(
+                        value = manual.idea,
+                        onValueChange = onIdeaChange,
+                        enabled = !pipeline.isRunning,
+                        label = { Text("Describe tu tema o problema a resolver") },
+                        placeholder = { Text("Ej: Manual práctico de podología preventiva, protocolos de higiene y atención inicial al paciente.") },
+                        minLines = 3,
+                        maxLines = 6,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 104.dp)
+                            .testTag("manual_idea_input"),
+                    )
+                    OutlinedTextField(
+                        value = manual.title,
+                        onValueChange = onTitleChange,
+                        enabled = !pipeline.isRunning,
+                        label = { Text("Título (opcional — JARVIS lo sugiere)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = manual.author,
+                            onValueChange = onAuthorChange,
+                            enabled = !pipeline.isRunning,
+                            label = { Text("Tu nombre") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = manual.language,
+                            onValueChange = onLanguageChange,
+                            enabled = !pipeline.isRunning,
+                            label = { Text("Idioma") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = manual.audience,
+                        onValueChange = onAudienceChange,
+                        enabled = !pipeline.isRunning,
+                        label = { Text("Público objetivo") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        item {
+            EditorialCard {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SectionEyebrow("ESTILO Y EXTENSIÓN", accent = ResearchCyan)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ManualTone.entries.forEach { tone ->
+                            FilterChip(
+                                selected = manual.tone == tone,
+                                onClick = { if (!pipeline.isRunning) onToneChange(tone) },
+                                label = { Text(tone.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = EditorialGold.copy(alpha = 0.2f),
+                                    selectedLabelColor = EditorialGold,
+                                ),
+                            )
+                        }
+                    }
+                    Text(
+                        text = manual.tone.instruction,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Extensión orientativa",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        StatusBadge(
+                            text = "${manual.targetPages} PÁGS · ${(manual.targetPages / 4).coerceIn(4, 8)} CAPS.",
+                            containerColor = EditorialGold.copy(alpha = 0.14f),
+                            contentColor = EditorialGold,
+                        )
+                    }
+                    Slider(
+                        value = manual.targetPages.toFloat(),
+                        onValueChange = { onTargetPagesChange(it.roundToInt()) },
+                        enabled = !pipeline.isRunning,
+                        valueRange = 8f..40f,
+                        steps = 7,
+                        colors = SliderDefaults.colors(
+                            thumbColor = EditorialGold,
+                            activeTrackColor = EditorialGold,
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MenuBook,
+                                contentDescription = null,
+                                tint = ResearchCyan,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "Usar mis manuales de Biblioteca",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "$libraryCount archivo(s) disponibles",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = manual.useLibrary,
+                            onCheckedChange = onUseLibraryChange,
+                            enabled = !pipeline.isRunning,
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            GradientPrimaryButton(
+                text = if (manual.chapters.isEmpty()) {
+                    "INVESTIGAR Y ESCRIBIR BORRADOR"
+                } else {
+                    "VOLVER A INVESTIGAR Y GENERAR"
+                },
+                icon = Icons.Outlined.AutoAwesome,
+                enabled = !pipeline.isRunning && manual.idea.isNotBlank(),
+                onClick = onStartAutonomous,
+                modifier = Modifier.testTag("start_autonomous_button"),
+            )
+        }
+    }
+}

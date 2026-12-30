@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">JARVIS 4.0</string>
+    <string name="tab_manuals">Manuales</string>
+    <string name="tab_studio">Estudio</string>
+    <string name="tab_jarvis">JARVIS</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="cd_jarvis_eye">Ojo vigilante de JARVIS</string>
+    <string name="cd_send_message">Enviar mensaje</string>
+    <string name="cd_voice_input">Dictar por voz</string>
+    <string name="cd_stop_action">Detener acción</string>
+    <string name="cd_copy_message">Copiar mensaje</string>
+    <string name="cd_clear_chat">Limpiar conversación</string>
+    <string name="cd_add_book">Importar manual o libro</string>
+    <string name="cd_remove_book">Eliminar libro</string>
+    <string name="cd_approve_chapter">Aprobar capítulo</string>
+    <string name="cd_undo_edit">Deshacer último cambio</string>
+    <string name="cd_prev_page">Página anterior</string>
+    <string name="cd_next_page">Página siguiente</string>
+    <string name="cd_save_pdf">Guardar PDF</string>
+    <string name="cd_share_pdf">Compartir PDF</string>
+    <string name="cd_open_source">Abrir fuente</string>
+    <string name="cd_delete_source">Eliminar fuente</string>
+    <string name="cd_create_manual">Crear manual autónomo</string>
+</resources>

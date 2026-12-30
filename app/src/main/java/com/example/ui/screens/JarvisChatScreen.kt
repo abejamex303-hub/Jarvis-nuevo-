@@ -1,0 +1,402 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.core.ChatMessage
+import com.example.ui.components.OjoVigilante
+import com.example.ui.theme.ApprovedLime
+import com.example.ui.theme.EditorialGold
+import com.example.ui.theme.EditorialGoldBright
+import com.example.ui.theme.EditorialGoldDeep
+import com.example.ui.theme.EditorialGoldOn
+import com.example.ui.theme.GlassBottomFade
+import com.example.ui.theme.GlassTopHighlight
+import com.example.ui.theme.OverlordCrimson
+import com.example.ui.theme.ResearchCyan
+import com.example.ui.theme.SurfaceCardSolid
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun JarvisChatScreen(
+    messages: List<ChatMessage>,
+    chatStatus: String,
+    chatBusy: Boolean,
+    isListening: Boolean,
+    ttsEnabled: Boolean,
+    useLibrary: Boolean,
+    libraryCount: Int,
+    onSendMessage: (String) -> Unit,
+    onStartVoice: () -> Unit,
+    onStopAll: () -> Unit,
+    onToggleTts: () -> Unit,
+    onToggleLibrary: () -> Unit,
+    onClearChat: () -> Unit,
+    onCreateManualFromIdea: (String) -> Unit,
+    onCopiedNotice: (String) -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+    var inputText by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.lastIndex)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 720.dp)
+                .padding(bottom = 86.dp),
+        ) {
+            // Command Deck Floating Ojo Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                SurfaceCardSolid.copy(alpha = 0.92f),
+                                Color(0xCC130926),
+                            ),
+                        ),
+                    )
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
+                        RoundedCornerShape(22.dp),
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        IconButton(onClick = onToggleTts) {
+                            Icon(
+                                imageVector = if (ttsEnabled) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                                contentDescription = if (ttsEnabled) "Silenciar voz" else "Activar voz",
+                                tint = if (ttsEnabled) ResearchCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        OjoVigilante(
+                            isActive = chatBusy || isListening,
+                            modifier = Modifier.size(width = 128.dp, height = 50.dp),
+                        )
+                        IconButton(onClick = onClearChat) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteSweep,
+                                contentDescription = stringResource(R.string.cd_clear_chat),
+                                tint = OverlordCrimson,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = chatStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (chatBusy || isListening) EditorialGold else ResearchCyan,
+                    )
+                    FilterChip(
+                        selected = useLibrary,
+                        onClick = onToggleLibrary,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.MenuBook,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = if (useLibrary) "Biblioteca activa ($libraryCount)" else "Sin Biblioteca",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ResearchCyan.copy(alpha = 0.16f),
+                            selectedLabelColor = ResearchCyan,
+                        ),
+                    )
+                }
+            }
+
+            // Transcript
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(messages, key = { it.id }) { msg ->
+                    val bubbleShape = RoundedCornerShape(
+                        topStart = if (msg.isJarvis) 6.dp else 20.dp,
+                        topEnd = if (msg.isJarvis) 20.dp else 6.dp,
+                        bottomStart = 20.dp,
+                        bottomEnd = 20.dp,
+                    )
+                    val borderBrush = if (msg.isJarvis) {
+                        Brush.verticalGradient(
+                            listOf(ResearchCyan.copy(alpha = 0.5f), ApprovedLime.copy(alpha = 0.25f)),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(EditorialGold.copy(alpha = 0.55f), OverlordCrimson.copy(alpha = 0.35f)),
+                        )
+                    }
+                    val bgBrush = if (msg.isJarvis) {
+                        Brush.verticalGradient(listOf(Color(0xE61F1238), Color(0xE6150B29)))
+                    } else {
+                        Brush.verticalGradient(listOf(Color(0xE630184D), Color(0xE622113B)))
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (msg.isJarvis) Arrangement.Start else Arrangement.End,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .clip(bubbleShape)
+                                .background(bgBrush)
+                                .border(1.dp, borderBrush, bubbleShape)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        clipboard.setText(AnnotatedString(msg.text))
+                                        onCopiedNotice("Mensaje copiado al portapapeles.")
+                                    },
+                                ),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (msg.isJarvis) ResearchCyan else EditorialGold),
+                                    )
+                                    Text(
+                                        text = if (msg.isJarvis) "JARVIS 4.0" else "TÚ",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (msg.isJarvis) ResearchCyan else EditorialGold,
+                                    )
+                                }
+                                Text(
+                                    text = msg.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (msg.consultedBooks.isNotEmpty()) {
+                                    Text(
+                                        text = "Consultado: ${msg.consultedBooks.joinToString(", ")}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ApprovedLime,
+                                    )
+                                }
+                                if (!msg.isJarvis && msg.text.length >= 12) {
+                                    TextButton(
+                                        onClick = { onCreateManualFromIdea(msg.text) },
+                                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = EditorialGold,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Convertir en manual autónomo",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = EditorialGold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sleek floating pill composer
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = SurfaceCardSolid.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, GlassTopHighlight),
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OutlinedTextField(
+                        value = inputText,
+                        onValueChange = { inputText = it },
+                        placeholder = { Text("Preguntá o dictá tu idea...") },
+                        minLines = 1,
+                        maxLines = 4,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("chat_input"),
+                    )
+                    if (chatBusy || isListening) {
+                        IconButton(
+                            onClick = onStopAll,
+                            modifier = Modifier.testTag("chat_stop_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.StopCircle,
+                                contentDescription = stringResource(R.string.cd_stop_action),
+                                tint = OverlordCrimson,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onStartVoice,
+                            modifier = Modifier.testTag("chat_mic_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Mic,
+                                contentDescription = stringResource(R.string.cd_voice_input),
+                                tint = ResearchCyan,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    val canSend = !chatBusy && inputText.isNotBlank()
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .then(
+                                if (canSend) Modifier.shadow(6.dp, CircleShape, spotColor = EditorialGoldDeep)
+                                else Modifier,
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                if (canSend) {
+                                    Brush.linearGradient(listOf(EditorialGoldBright, EditorialGold, EditorialGoldDeep))
+                                } else {
+                                    Brush.linearGradient(listOf(Color(0xFF332645), Color(0xFF2B203B)))
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        IconButton(
+                            onClick = {
+                                if (canSend) {
+                                    val text = inputText
+                                    inputText = ""
+                                    onSendMessage(text)
+                                }
+                            },
+                            enabled = canSend,
+                            modifier = Modifier.testTag("chat_send_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Send,
+                                contentDescription = stringResource(R.string.cd_send_message),
+                                tint = if (canSend) EditorialGoldOn else Color(0xFF887A9E),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}

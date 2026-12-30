@@ -1,0 +1,489 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.core.ManualProject
+import com.example.ui.components.ApprovalPill
+import com.example.ui.components.EditorialCard
+import com.example.ui.components.GradientPrimaryButton
+import com.example.ui.components.OjoVigilante
+import com.example.ui.components.PresetCoverThumbnail
+import com.example.ui.components.SectionEyebrow
+import com.example.ui.theme.ApprovedLime
+import com.example.ui.theme.EditorialGold
+import com.example.ui.theme.GlassBottomFade
+import com.example.ui.theme.GlassTopHighlight
+import com.example.ui.theme.ObsidianCanvas
+import com.example.ui.theme.OverlordCrimson
+import com.example.ui.theme.ResearchCyan
+import com.example.ui.theme.SurfaceCardSolid
+import com.example.ui.theme.VerifyAmber
+
+private val StarterIdeas = listOf(
+    "Manual práctico de primeros auxilios en el hogar",
+    "Guía paso a paso de atención al cliente para negocios locales",
+    "Manual básico de finanzas personales y presupuesto mensual",
+    "Guía de higiene y cuidado preventivo para consultorios",
+)
+
+@Composable
+fun HomeScreen(
+    manuals: List<ManualProject>,
+    libraryCount: Int,
+    onCreateManual: (String) -> Unit,
+    onOpenManual: (ManualProject) -> Unit,
+    onDuplicateManual: (ManualProject) -> Unit,
+    onDeleteManual: (ManualProject) -> Unit,
+    onOpenLibrary: () -> Unit,
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 720.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            // Sleek editorial masthead
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OjoVigilante(modifier = Modifier.size(width = 46.dp, height = 26.dp))
+                        Column {
+                            Text(
+                                text = "JARVIS 4.0",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "ATELIER EDITORIAL AUTÓNOMO",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ResearchCyan,
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = ApprovedLime.copy(alpha = 0.12f),
+                        border = BorderStroke(0.75.dp, ApprovedLime.copy(alpha = 0.4f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(ApprovedLime),
+                            )
+                            Text(
+                                text = "IA ACTIVA",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ApprovedLime,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Magazine-grade Hero Showcase
+            item {
+                val heroShape = RoundedCornerShape(24.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(heroShape)
+                        .background(SurfaceCardSolid)
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(listOf(GlassTopHighlight, GlassBottomFade)),
+                            shape = heroShape,
+                        ),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.manual_studio_hero_1798606234937),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        ObsidianCanvas.copy(alpha = 0.95f),
+                                        ObsidianCanvas.copy(alpha = 0.78f),
+                                        ObsidianCanvas.copy(alpha = 0.25f),
+                                    ),
+                                ),
+                            ),
+                    )
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "Tus ideas,\nhechas manual.",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Investigo fuentes reales en internet, redacto cada capítulo, te entrego el borrador para aprobarlo y lo maqueto en PDF profesional.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HeroChip("Búsqueda Web", ResearchCyan)
+                            HeroChip("Índice Real", EditorialGold)
+                            HeroChip("PDF Pro", OverlordCrimson)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        GradientPrimaryButton(
+                            text = "CREAR MANUAL AUTÓNOMO",
+                            icon = Icons.Outlined.AutoAwesome,
+                            onClick = { onCreateManual("") },
+                            modifier = Modifier.testTag("create_manual_cta"),
+                        )
+                    }
+                }
+            }
+
+            // Connected 4-stage visual pipeline timeline
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionEyebrow("FLUJO AUTÓNOMO", accent = ResearchCyan)
+                    EditorialCard(cornerRadius = 18.dp) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TimelineNode(Icons.Outlined.Public, "Investiga", ResearchCyan, Modifier.weight(1f))
+                            TimelineConnector()
+                            TimelineNode(Icons.Outlined.EditNote, "Redacta", EditorialGold, Modifier.weight(1f))
+                            TimelineConnector()
+                            TimelineNode(Icons.Outlined.CheckCircle, "Apruebas", ApprovedLime, Modifier.weight(1f))
+                            TimelineConnector()
+                            TimelineNode(Icons.Outlined.PictureAsPdf, "Maqueta", OverlordCrimson, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // Library shortcut card
+            item {
+                EditorialCard(
+                    cornerRadius = 18.dp,
+                    modifier = Modifier
+                        .clickable { onOpenLibrary() }
+                        .testTag("home_library_banner"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(ResearchCyan.copy(alpha = 0.25f), ResearchCyan.copy(alpha = 0.08f)),
+                                    ),
+                                )
+                                .border(0.8.dp, ResearchCyan.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MenuBook,
+                                contentDescription = null,
+                                tint = ResearchCyan,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (libraryCount == 0) {
+                                    "Tu biblioteca está lista"
+                                } else {
+                                    "$libraryCount documento(s) indexados"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Importa PDF, Word, EPUB o TXT como base de referencia.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = null,
+                            tint = ResearchCyan,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            // Publishing Shelf or Numbered Starter Ideas
+            item {
+                SectionEyebrow(
+                    text = if (manuals.isEmpty()) "IDEAS PARA EMPEZAR" else "TU ESTANTERÍA",
+                    accent = EditorialGold,
+                    trailing = if (manuals.isNotEmpty()) "${manuals.size} manual(es)" else "Toca una para iniciar",
+                )
+            }
+
+            if (manuals.isEmpty()) {
+                itemsIndexed(StarterIdeas) { index, idea ->
+                    EditorialCard(
+                        cornerRadius = 16.dp,
+                        modifier = Modifier.clickable { onCreateManual(idea) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(
+                                text = "0${index + 1}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = EditorialGold.copy(alpha = 0.85f),
+                            )
+                            Text(
+                                text = idea,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                contentDescription = null,
+                                tint = EditorialGold.copy(alpha = 0.8f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(manuals, key = { _, m -> m.id }) { _, manual ->
+                    EditorialCard(
+                        cornerRadius = 20.dp,
+                        modifier = Modifier
+                            .clickable { onOpenManual(manual) }
+                            .testTag("manual_card_${manual.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            PresetCoverThumbnail(
+                                preset = manual.layout.preset,
+                                pageEstimate = manual.estimatedPages,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    Text(
+                                        text = manual.displayTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    ApprovalPill(isApproved = manual.isFullyApproved)
+                                }
+                                Text(
+                                    text = "${manual.chapters.size} caps. · ${manual.totalWords} palabras · ${manual.layout.preset.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (manual.totalVerifyFlags > 0) {
+                                    Text(
+                                        text = "${manual.totalVerifyFlags} dato(s) [VERIFICAR]",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VerifyAmber,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IconButton(onClick = { onDuplicateManual(manual) }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ContentCopy,
+                                            contentDescription = "Duplicar manual",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteManual(manual) }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "Eliminar manual",
+                                            tint = OverlordCrimson,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = EditorialGold.copy(alpha = 0.16f),
+                                        border = BorderStroke(0.75.dp, EditorialGold.copy(alpha = 0.5f)),
+                                        modifier = Modifier.clickable { onOpenManual(manual) },
+                                    ) {
+                                        Text(
+                                            text = if (manual.isFullyApproved) "VER PDF" else "REVISAR",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = EditorialGold,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroChip(text: String, color: Color) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = color.copy(alpha = 0.14f),
+        border = BorderStroke(0.75.dp, color.copy(alpha = 0.45f)),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun TimelineNode(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.15f))
+                .border(1.dp, color.copy(alpha = 0.5f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun TimelineConnector() {
+    Box(
+        modifier = Modifier
+            .width(12.dp)
+            .height(1.5.dp)
+            .background(Color.White.copy(alpha = 0.16f)),
+    )
+}
