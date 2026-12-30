@@ -55,19 +55,22 @@ data class OutlineResult(
 fun describeFirebaseError(e: Exception, fallback: String): String {
     val raw = e.localizedMessage?.trim().takeUnless { it.isNullOrBlank() }
         ?: e.message?.trim().takeUnless { it.isNullOrBlank() }
-        ?: fallback
+        ?: ""
     val lower = raw.lowercase()
     return when {
-        "default firebaseapp is not initialized" in lower || "firebaseapp" in lower && "not initialized" in lower ->
-            "Firebase no está configurado en este APK (falta app/google-services.json). " +
-                "Si compilaste en GitHub, agregá el secreto GOOGLE_SERVICES_JSON o probá desde AI Studio. " +
-                "Detalle: $raw"
+        "default firebaseapp is not initialized" in lower || ("firebaseapp" in lower && "not initialized" in lower) ->
+            "El servicio de IA (Firebase) no está incluido en este APK. Tu Biblioteca local sigue funcionando normalmente. " +
+                "Para usar la IA en el APK de GitHub, agregá el secreto GOOGLE_SERVICES_JSON y volvé a compilar."
         "app check" in lower || "attestation" in lower ||
             ("403" in lower && ("firebase" in lower || "ai" in lower || "permission" in lower || "token" in lower)) ->
-            "Error de verificación Firebase App Check (HTTP 403). " +
-                "Si ejecutás un APK debug fuera de AI Studio, registrá el token debug en Firebase Console (App Check) " +
-                "o usá la vista previa de AI Studio. Detalle: $raw"
-        else -> raw
+            "No se pudo verificar la app con Firebase App Check. Probá con la versión release actualizada o desde la vista previa de AI Studio."
+        "timeout" in lower || "timed out" in lower || "deadline" in lower ->
+            "La respuesta tardó demasiado. Revisá tu conexión a internet e intentá de nuevo."
+        "quota" in lower || "429" in lower || "resource_exhausted" in lower || "too many requests" in lower ->
+            "Se alcanzó el límite temporal de consultas a la IA. Esperá un momento e intentá de nuevo."
+        "unable to resolve host" in lower || "network" in lower || "connect" in lower || "offline" in lower ->
+            "No hay conexión con el servidor. Revisá tu acceso a internet e intentá de nuevo."
+        else -> fallback
     }
 }
 

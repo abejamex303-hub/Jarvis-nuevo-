@@ -26,6 +26,7 @@ import com.example.core.Retrieval
 import com.example.core.StudioStep
 import com.example.core.VoiceController
 import com.example.core.describeFirebaseError
+import com.example.core.isFirebaseInitialized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -99,10 +100,25 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectTab(tab: AppTab) {
         _uiState.update { it.copy(activeTab = tab) }
+        if (tab == AppTab.STUDIO || tab == AppTab.LIBRARY) {
+            refreshLibraryBooks()
+        }
     }
 
     fun selectStudioStep(step: StudioStep) {
         _uiState.update { it.copy(studioStep = step) }
+        if (step == StudioStep.IDEA) {
+            refreshLibraryBooks()
+        }
+    }
+
+    private fun refreshLibraryBooks() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val infos = runCatching { libraryManager.bookInfos() }
+                .onFailure { Log.e(TAG, "Failed to read local library", it) }
+                .getOrNull() ?: return@launch
+            _uiState.update { it.copy(libraryBooks = infos) }
+        }
     }
 
     fun clearSnackbar() {
@@ -212,8 +228,16 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun updateManualTargetPages(pages: Int) =
         persistActive(_uiState.value.activeManual.copy(targetPages = pages.coerceIn(5, 100)))
 
-    fun updateManualUseLibrary(use: Boolean) =
-        persistActive(_uiState.value.activeManual.copy(useLibrary = use))
+    fun updateManualUseLibrary(use: Boolean) {
+        runCatching {
+            persistActive(_uiState.value.activeManual.copy(useLibrary = use))
+        }.onFailure {
+            Log.e(TAG, "Failed to save library toggle", it)
+            showMessage("No se pudo guardar el ajuste de Biblioteca. Intentá de nuevo.")
+            return
+        }
+        refreshLibraryBooks()
+    }
 
     fun updateLayoutOptions(transform: (LayoutOptions) -> LayoutOptions) {
         val updated = _uiState.value.activeManual.copy(
@@ -231,6 +255,22 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (_uiState.value.pipeline.isRunning) return
+        if (!isFirebaseInitialized(getApplication())) {
+            val msg = "Firebase no está incluido en este APK (falta app/google-services.json al compilar). " +
+                "Tu Biblioteca local funciona sin Firebase, pero para investigar y redactar con IA agregá el secreto GOOGLE_SERVICES_JSON en GitHub y recompilá."
+            _uiState.update {
+                it.copy(
+                    pipeline = PipelineState(
+                        isRunning = false,
+                        phase = PipelinePhase.ERROR,
+                        statusTitle = "Firebase sin configurar en este APK",
+                        errorMessage = msg,
+                    ),
+                    snackbarMessage = msg,
+                )
+            }
+            return
+        }
 
         pipelineJob = viewModelScope.launch {
             try {
@@ -501,6 +541,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             showMessage("Este capítulo todavía está vacío.")
             return
         }
+        if (!isFirebaseInitialized(getApplication())) {
+            showMessage("La IA (Firebase) no está incluida en este APK. Agregá GOOGLE_SERVICES_JSON en GitHub y recompilá.")
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(chapterBusyId = ch.id) }
             try {
@@ -532,6 +576,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val manual = _uiState.value.activeManual
         if (index !in manual.chapters.indices) return
         val ch = manual.chapters[index]
+        if (!isFirebaseInitialized(getApplication())) {
+            showMessage("La IA (Firebase) no está incluida en este APK. Agregá GOOGLE_SERVICES_JSON en GitHub y recompilá.")
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(chapterBusyId = ch.id) }
             try {
@@ -688,7 +736,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 } ?: error("No se pudo escribir en el destino elegido.")
                 showMessage("PDF guardado correctamente.")
             } catch (e: Exception) {
-                showMessage("Error al guardar PDF: ${e.localizedMessage}")
+                Log.e(TAG, "Failed to save PDF", e)
+                showMessage("No se pudo guardar el PDF en esa ubicación. Probá elegir otra carpeta.")
             }
         }
     }
@@ -704,7 +753,14 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 uris.forEach { uri ->
                     runCatching { libraryManager.add(uri) }
                         .onSuccess { notes.add("Agregado: $it") }
-                        .onFailure { notes.add("Error: ${it.message}") }
+                        .onFailure {
+                            Log.e(TAG, "Failed to import book", it)
+                            val friendly = when {
+                                it is IllegalStateException && !it.message.isNullOrBlank() -> it.message!!
+                                else -> "No se pudo leer este archivo. Probá con PDF, EPUB, Word (.docx), ODT o TXT."
+                            }
+                            notes.add(friendly)
+                        }
                 }
                 notes.joinToString(" · ")
             }
@@ -765,6 +821,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun sendChatMessage(rawPrompt: String) {
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty() || _uiState.value.chatBusy) return
+        if (!isFirebaseInitialized(getApplication())) {
+            showMessage("Firebase no está incluido en este APK (falta app/google-services.json al compilar). Agregá el secreto GOOGLE_SERVICES_JSON en GitHub y recompilá.")
+            return
+        }
         val historySnapshot = _uiState.value.chatMessages
         val userMsg = ChatMessage(isJarvis = false, text = prompt)
         val placeholderId = "streaming_${System.currentTimeMillis()}"

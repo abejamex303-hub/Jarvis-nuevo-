@@ -90,7 +90,8 @@ jobs:
           print("Restored app/google-services.json for project:", data.get("project_info", {}).get("project_id"))
           PY
           else
-            echo "::warning::Missing app/google-services.json and secret GOOGLE_SERVICES_JSON. The APK will compile, but Firebase AI Logic will fail at runtime until configured."
+            echo "::error::Missing app/google-services.json and GitHub secret GOOGLE_SERVICES_JSON. Add GOOGLE_SERVICES_JSON in Settings -> Secrets and variables -> Actions before building."
+            exit 1
           fi
 
       - name: Set up release signing keystore
