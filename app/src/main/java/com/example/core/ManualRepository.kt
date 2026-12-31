@@ -92,6 +92,7 @@ class ManualRepository(context: Context) {
                     isJarvis = obj.optBoolean("isJarvis", false),
                     text = obj.optString("text", ""),
                     consultedBooks = (0 until booksArray.length()).map { booksArray.getString(it) },
+                    sentToEditorLabel = obj.optString("sentToEditor", "").takeIf { it.isNotBlank() },
                     timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
                 )
             }
@@ -108,6 +109,7 @@ class ManualRepository(context: Context) {
                     .put("isJarvis", msg.isJarvis)
                     .put("text", msg.text)
                     .put("timestamp", msg.timestamp)
+                    .put("sentToEditor", msg.sentToEditorLabel.orEmpty())
                     .put("books", JSONArray(msg.consultedBooks)),
             )
         }
@@ -218,7 +220,7 @@ class ManualRepository(context: Context) {
             language = obj.optString("language", "Español de México"),
             tone = runCatching { ManualTone.valueOf(obj.optString("tone")) }
                 .getOrDefault(ManualTone.DIDACTICO),
-            targetPages = obj.optInt("targetPages", 20).coerceIn(5, 150),
+            targetPages = obj.optInt("targetPages", 20).coerceAtLeast(0),
             useLibrary = obj.optBoolean("useLibrary", true),
             researchSummary = obj.optString("researchSummary"),
             chapters = chapters,

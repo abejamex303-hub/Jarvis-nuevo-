@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -106,9 +108,15 @@ fun AiEngineDialog(
     onAddSkill: (String, String, SkillScope) -> Unit,
     onUpdateSkill: (String, String, String, SkillScope) -> Unit,
     onDeleteSkill: (String) -> Unit,
+    onImportSkillMarkdown: (List<Uri>) -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val skillMarkdownLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) onImportSkillMarkdown(uris)
+    }
     var selectedTab by remember { mutableIntStateOf(0) }
     var draft by remember(initialConfig) { mutableStateOf(initialConfig) }
     val keyCache = remember(savedKeysByFamily) {
@@ -764,6 +772,42 @@ fun AiEngineDialog(
                                 }
                             }
                         } else {
+                            OutlinedButton(
+                                onClick = {
+                                    skillMarkdownLauncher.launch(
+                                        arrayOf(
+                                            "text/markdown",
+                                            "text/x-markdown",
+                                            "text/plain",
+                                            "application/octet-stream",
+                                        ),
+                                    )
+                                },
+                                shape = CutCornerShape(8.dp),
+                                border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.75f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("import_skill_md_button"),
+                            ) {
+                                Icon(
+                                    imageVector = AlienIcons.MarkdownDoc,
+                                    contentDescription = "Cargar habilidad .md",
+                                    tint = ResearchCyan,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "CARGAR HABILIDAD (.MD)",
+                                    color = ResearchCyan,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                            Text(
+                                text = "Acepta archivos .md o SKILL.md (con o sin cabecera YAML name/description/scope).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             OutlinedButton(
                                 onClick = {
                                     editingSkillId = null

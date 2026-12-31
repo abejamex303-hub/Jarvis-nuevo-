@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -25,16 +26,19 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.ManualProject
@@ -303,38 +307,123 @@ fun StudioIdeaTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(2.dp))
+                    val isUnlimited = manual.targetPages <= 0
+                    val suggestedCaps = if (isUnlimited) 0 else (manual.targetPages / 4).coerceAtLeast(1)
+                    var pageText by remember(manual.id, manual.targetPages) {
+                        mutableStateOf(if (isUnlimited) "" else manual.targetPages.toString())
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Capítulos orientativos",
+                            text = "Límite de páginas",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         StatusBadge(
-                            text = "${(manual.targetPages / 4).coerceIn(4, 10)} CAPS · SIN LÍMITE",
+                            text = if (isUnlimited) {
+                                "SIN LÍMITE · AUTO"
+                            } else {
+                                "${manual.targetPages} PÁGS · ~$suggestedCaps CAPS"
+                            },
                             containerColor = EditorialGold.copy(alpha = 0.14f),
                             contentColor = EditorialGold,
                         )
                     }
                     Text(
-                        text = "Sin límite fijo de palabras: JARVIS desarrolla cada capítulo con la profundidad necesaria.",
+                        text = if (isUnlimited) {
+                            "Sin límite: JARVIS decide la cantidad de páginas y capítulos que tu tema necesite."
+                        } else {
+                            "Meta elegida por ti: escribe cualquier número de páginas o toca \"Sin límite\"."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Slider(
-                        value = manual.targetPages.toFloat(),
-                        onValueChange = { onTargetPagesChange(it.roundToInt()) },
-                        enabled = !pipeline.isRunning,
-                        valueRange = 16f..40f,
-                        steps = 5,
-                        colors = SliderDefaults.colors(
-                            thumbColor = EditorialGold,
-                            activeTrackColor = EditorialGold,
-                        ),
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterChip(
+                            selected = isUnlimited,
+                            onClick = { if (!pipeline.isRunning) onTargetPagesChange(0) },
+                            label = { Text("Sin límite") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = EditorialGold.copy(alpha = 0.2f),
+                                selectedLabelColor = EditorialGold,
+                            ),
+                            modifier = Modifier.testTag("pages_unlimited_chip"),
+                        )
+                        listOf(10, 20, 50, 100, 200).forEach { preset ->
+                            FilterChip(
+                                selected = manual.targetPages == preset,
+                                onClick = { if (!pipeline.isRunning) onTargetPagesChange(preset) },
+                                label = { Text("$preset") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ResearchCyan.copy(alpha = 0.2f),
+                                    selectedLabelColor = ResearchCyan,
+                                ),
+                                modifier = Modifier.testTag("pages_preset_$preset"),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val next = (manual.targetPages - 5).coerceAtLeast(1)
+                                onTargetPagesChange(next)
+                            },
+                            enabled = !pipeline.isRunning && manual.targetPages > 1,
+                            shape = CutCornerShape(8.dp),
+                            border = BorderStroke(1.dp, SurfaceOutline),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("pages_minus_button"),
+                        ) {
+                            Text("-5", color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        OutlinedTextField(
+                            value = pageText,
+                            onValueChange = { raw ->
+                                val digits = raw.filter { it.isDigit() }.take(4)
+                                pageText = digits
+                                val parsed = digits.toIntOrNull()
+                                if (digits.isEmpty()) {
+                                    onTargetPagesChange(0)
+                                } else if (parsed != null && parsed >= 0) {
+                                    onTargetPagesChange(parsed)
+                                }
+                            },
+                            enabled = !pipeline.isRunning,
+                            label = { Text("Páginas (libre)") },
+                            placeholder = { Text("Sin límite") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = CutCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("custom_pages_input"),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val base = if (manual.targetPages <= 0) 0 else manual.targetPages
+                                onTargetPagesChange(base + 5)
+                            },
+                            enabled = !pipeline.isRunning,
+                            shape = CutCornerShape(8.dp),
+                            border = BorderStroke(1.dp, SurfaceOutline),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("pages_plus_button"),
+                        ) {
+                            Text("+5", color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

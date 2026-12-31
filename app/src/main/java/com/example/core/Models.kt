@@ -204,11 +204,19 @@ data class LibraryBookInfo(
     val chunkCount: Int,
 )
 
+enum class ChatToEditorMode(val label: String) {
+    APPEND("Agregar al capítulo"),
+    NEW_CHAPTER("Nuevo capítulo"),
+    REPLACE("Reemplazar capítulo"),
+    RESEARCH("Notas de investigación"),
+}
+
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val isJarvis: Boolean,
     val text: String,
     val consultedBooks: List<String> = emptyList(),
+    val sentToEditorLabel: String? = null,
     val timestamp: Long = System.currentTimeMillis(),
 )
 

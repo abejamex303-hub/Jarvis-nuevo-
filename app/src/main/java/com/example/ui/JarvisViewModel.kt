@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import com.example.core.ChapterImageEngine
 import com.example.core.ChapterImageStyle
 import com.example.core.ChapterStatus
 import com.example.core.ChatMessage
+import com.example.core.ChatToEditorMode
 import com.example.core.EnhanceMode
 import com.example.core.JarvisAiEngine
 import com.example.core.LayoutOptions
@@ -39,6 +41,9 @@ import com.example.core.VoiceCommand
 import com.example.core.VoiceCommandParser
 import com.example.core.VoiceController
 import com.example.core.describeAiError
+import com.example.core.parseEditorTransferDirective
+import com.example.core.parseMarkdownSkill
+import com.example.core.suggestChapterTitleFromText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -315,6 +320,97 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         updateSkills(next, notice = "Habilidad eliminada.")
     }
 
+    fun importSkillsFromMarkdown(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val (parsedList, errors) = withContext(Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                val imported = mutableListOf<AiSkill>()
+                val errorNotes = mutableListOf<String>()
+
+                uris.forEach { uri ->
+                    runCatching {
+                        val fileName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                    if (idx >= 0) cursor.getString(idx) else null
+                                } else null
+                            }
+                            ?: uri.lastPathSegment
+                            ?: "habilidad.md"
+
+                        val bytes = resolver.openInputStream(uri)?.use { stream ->
+                            val buffer = java.io.ByteArrayOutputStream()
+                            val chunk = ByteArray(4096)
+                            var total = 0
+                            while (true) {
+                                val read = stream.read(chunk)
+                                if (read <= 0) break
+                                total += read
+                                if (total > 512 * 1024) {
+                                    error("El archivo \"$fileName\" supera 512 KB.")
+                                }
+                                buffer.write(chunk, 0, read)
+                            }
+                            buffer.toByteArray()
+                        } ?: error("No se pudo abrir \"$fileName\".")
+
+                        // Reject obvious binary files (NUL bytes)
+                        if (bytes.any { it == 0.toByte() }) {
+                            error("\"$fileName\" no es un archivo Markdown válido.")
+                        }
+                        val text = bytes.toString(Charsets.UTF_8)
+                        parseMarkdownSkill(text, fileName)
+                            ?: error("\"$fileName\" está vacío o no tiene instrucciones.")
+                    }.onSuccess { skill ->
+                        imported.add(skill)
+                    }.onFailure { err ->
+                        Log.w(TAG, "Skill import failed", err)
+                        errorNotes.add(err.message ?: "Error al leer el archivo.")
+                    }
+                }
+                imported to errorNotes
+            }
+
+            if (parsedList.isEmpty()) {
+                showMessage(errors.firstOrNull() ?: "No se pudo importar ninguna habilidad .md.")
+                return@launch
+            }
+
+            // Merge: if a custom skill with the same name exists, update it in place
+            val current = _uiState.value.skills.toMutableList()
+            var addedCount = 0
+            var updatedCount = 0
+            parsedList.forEach { incoming ->
+                val existingIdx = current.indexOfFirst {
+                    !it.isBuiltIn && it.name.equals(incoming.name, ignoreCase = true)
+                }
+                if (existingIdx >= 0) {
+                    current[existingIdx] = incoming.copy(id = current[existingIdx].id, enabled = true)
+                    updatedCount++
+                } else {
+                    current.add(incoming)
+                    addedCount++
+                }
+            }
+            val notice = buildString {
+                if (parsedList.size == 1) {
+                    val verb = if (updatedCount > 0) "actualizada" else "cargada"
+                    append("Habilidad \"${parsedList.first().name}\" $verb desde .md.")
+                } else {
+                    val parts = buildList {
+                        if (addedCount > 0) add("$addedCount nueva(s)")
+                        if (updatedCount > 0) add("$updatedCount actualizada(s)")
+                    }
+                    append("Habilidades .md: ${parts.joinToString(", ")}.")
+                }
+                if (errors.isNotEmpty()) append(" (${errors.size} omitida(s))")
+            }
+            updateSkills(current, notice = notice)
+        }
+    }
+
     fun selectTab(tab: AppTab) {
         _uiState.update { it.copy(activeTab = tab) }
         if (tab == AppTab.STUDIO || tab == AppTab.LIBRARY) {
@@ -443,7 +539,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         persistActive(_uiState.value.activeManual.copy(tone = tone))
 
     fun updateManualTargetPages(pages: Int) =
-        persistActive(_uiState.value.activeManual.copy(targetPages = pages.coerceIn(5, 100)))
+        persistActive(_uiState.value.activeManual.copy(targetPages = pages.coerceAtLeast(0)))
 
     fun updateManualUseLibrary(use: Boolean) {
         runCatching {
@@ -1217,6 +1313,27 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun sendChatMessage(rawPrompt: String) {
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty() || _uiState.value.chatBusy) return
+
+        // Direct handoff command typed in chat (works instantaneously without calling the AI)
+        val directCmd = VoiceCommandParser.parse(prompt)
+        if (directCmd is VoiceCommand.SendLastChatToEditor) {
+            val userMsg = ChatMessage(isJarvis = false, text = prompt)
+            val resultText = sendLastChatToEditor(
+                mode = directCmd.mode,
+                chapterIndex = directCmd.chapterIndex,
+                newTitle = directCmd.newTitle,
+                navigateToEditor = true,
+            )
+            val jarvisConfirm = ChatMessage(isJarvis = true, text = resultText)
+            _uiState.update { state ->
+                val updated = state.chatMessages + userMsg + jarvisConfirm
+                repository.saveChatHistory(updated)
+                state.copy(chatMessages = updated, chatStatus = "TRANSFERIDO AL EDITOR")
+            }
+            if (_uiState.value.ttsEnabled) voice.speak(resultText)
+            return
+        }
+
         val aiConfig = _uiState.value.secondaryConfig
         if (!aiConfig.isConfigured) {
             showMessage("Configurá tu clave gratis de Groq o Gemini para usar el chat.")
@@ -1225,6 +1342,23 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
         val activeSkills = _uiState.value.skills
         val historySnapshot = _uiState.value.chatMessages
+        val activeManualSnapshot = _uiState.value.activeManual
+        val activeChIdxSnapshot = _uiState.value.activeChapterIndex
+        val manualContext = buildString {
+            append("Manual activo: \"${activeManualSnapshot.displayTitle}\". ")
+            if (activeManualSnapshot.chapters.isEmpty()) {
+                append("Todavía no tiene capítulos.")
+            } else {
+                val safeIdx = activeChIdxSnapshot.coerceIn(0, activeManualSnapshot.chapters.lastIndex)
+                append("Capítulo activo: ${safeIdx + 1} (\"${activeManualSnapshot.chapters[safeIdx].title}\"). ")
+                append("Capítulos: ")
+                append(
+                    activeManualSnapshot.chapters.mapIndexed { idx, ch ->
+                        "${idx + 1}. ${ch.title}"
+                    }.joinToString("; "),
+                )
+            }
+        }
         val userMsg = ChatMessage(isJarvis = false, text = prompt)
         val placeholderId = "streaming_${System.currentTimeMillis()}"
         val placeholder = ChatMessage(id = placeholderId, isJarvis = true, text = "...")
@@ -1254,6 +1388,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     libraryFragments = libText,
                     config = aiConfig,
                     skills = activeSkills,
+                    activeManualContext = manualContext,
                 ) { partial ->
                     _uiState.update { state ->
                         state.copy(
@@ -1264,20 +1399,51 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
 
-                val finalReply = reply.ifBlank { "No recibí texto en la respuesta. Probá de nuevo." }
+                val rawReply = reply.ifBlank { "No recibí texto en la respuesta. Probá de nuevo." }
+                val parsed = parseEditorTransferDirective(rawReply)
+                val finalReply = parsed.visibleText.ifBlank { rawReply }
+                var transferBadge: String? = null
+                var transferNotice: String? = null
+
+                parsed.editorTransfer?.let { directive ->
+                    transferNotice = sendTextToEditor(
+                        text = directive.content,
+                        mode = directive.mode,
+                        targetChapterIndex = directive.chapterIndex,
+                        newChapterTitle = directive.title,
+                        sourceMessageId = null,
+                        navigateToEditor = false,
+                    )
+                    transferBadge = buildEditorBadge(directive.mode, directive.chapterIndex)
+                }
+
                 _uiState.update { state ->
                     val updated = state.chatMessages.map { m ->
-                        if (m.id == placeholderId) m.copy(text = finalReply, consultedBooks = consultedBooks) else m
+                        if (m.id == placeholderId) {
+                            m.copy(
+                                text = finalReply,
+                                consultedBooks = consultedBooks,
+                                sentToEditorLabel = transferBadge ?: m.sentToEditorLabel,
+                            )
+                        } else m
                     }
                     repository.saveChatHistory(updated)
                     state.copy(
                         chatMessages = updated,
                         chatBusy = false,
-                        chatStatus = "ACTIVO · ${aiConfig.provider.shortLabel.uppercase()}",
+                        chatStatus = if (transferBadge != null) {
+                            "ENVIADO · $transferBadge"
+                        } else {
+                            "ACTIVO · ${aiConfig.provider.shortLabel.uppercase()}"
+                        },
+                        snackbarMessage = transferNotice ?: state.snackbarMessage,
                     )
                 }
                 if (_uiState.value.ttsEnabled) {
-                    voice.speak(finalReply) {
+                    val spokenText = if (transferNotice != null) {
+                        "$transferNotice. $finalReply"
+                    } else finalReply
+                    voice.speak(spokenText) {
                         if (_uiState.value.alexaModeEnabled && _uiState.value.voiceOverlayVisible) {
                             startVoiceListening()
                         }
@@ -1307,6 +1473,196 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }
+        }
+    }
+
+    // ---- CHAT -> EDITOR BRIDGE ----
+
+    private fun buildEditorBadge(mode: ChatToEditorMode, targetIndex: Int?): String {
+        val manual = _uiState.value.activeManual
+        return when (mode) {
+            ChatToEditorMode.RESEARCH -> "INVESTIGACIÓN"
+            ChatToEditorMode.NEW_CHAPTER -> "CAP. ${manual.chapters.size.coerceAtLeast(1)}"
+            ChatToEditorMode.APPEND, ChatToEditorMode.REPLACE -> {
+                if (manual.chapters.isEmpty()) "CAP. 1"
+                else {
+                    val safe = (targetIndex ?: _uiState.value.activeChapterIndex)
+                        .coerceIn(0, manual.chapters.lastIndex)
+                    "CAP. ${safe + 1}"
+                }
+            }
+        }
+    }
+
+    fun sendTextToEditor(
+        text: String,
+        mode: ChatToEditorMode,
+        targetChapterIndex: Int? = null,
+        newChapterTitle: String = "",
+        sourceMessageId: String? = null,
+        navigateToEditor: Boolean = true,
+    ): String {
+        val payload = text.trim()
+        if (payload.isEmpty()) {
+            showMessage("No hay contenido para enviar al editor.")
+            return "No hay contenido para enviar al editor."
+        }
+        val manual = _uiState.value.activeManual
+        var destinationIndex = _uiState.value.activeChapterIndex
+        var destinationStep = StudioStep.DRAFT
+        val badgeLabel: String
+        val notice: String
+
+        val updatedManual = when (mode) {
+            ChatToEditorMode.RESEARCH -> {
+                destinationStep = StudioStep.IDEA
+                badgeLabel = "INVESTIGACIÓN"
+                val mergedNotes = if (manual.researchSummary.isBlank()) {
+                    payload
+                } else {
+                    "${manual.researchSummary.trim()}\n\n$payload"
+                }
+                notice = "Información guardada en notas de investigación."
+                manual.copy(researchSummary = mergedNotes)
+            }
+            ChatToEditorMode.NEW_CHAPTER -> {
+                val resolvedTitle = newChapterTitle.trim().ifBlank { suggestChapterTitleFromText(payload) }
+                val newChapter = ManualChapter(
+                    title = resolvedTitle,
+                    body = payload,
+                    status = ChapterStatus.EDITED,
+                )
+                val nextChapters = manual.chapters + newChapter
+                destinationIndex = nextChapters.lastIndex
+                badgeLabel = "CAP. ${destinationIndex + 1}"
+                notice = "Nuevo capítulo creado: \"$resolvedTitle\" (Cap. ${destinationIndex + 1})."
+                manual.copy(chapters = nextChapters, approvedAt = null)
+            }
+            ChatToEditorMode.APPEND -> {
+                if (manual.chapters.isEmpty()) {
+                    val resolvedTitle = newChapterTitle.trim().ifBlank { suggestChapterTitleFromText(payload) }
+                    val newChapter = ManualChapter(
+                        title = resolvedTitle,
+                        body = payload,
+                        status = ChapterStatus.EDITED,
+                    )
+                    destinationIndex = 0
+                    badgeLabel = "CAP. 1"
+                    notice = "Texto enviado al nuevo capítulo 1: \"$resolvedTitle\"."
+                    manual.copy(chapters = listOf(newChapter), approvedAt = null)
+                } else {
+                    val safeIdx = (targetChapterIndex ?: _uiState.value.activeChapterIndex)
+                        .coerceIn(0, manual.chapters.lastIndex)
+                    val ch = manual.chapters[safeIdx]
+                    val nextBody = if (ch.body.isBlank()) payload else "${ch.body.trim()}\n\n$payload"
+                    val list = manual.chapters.toMutableList()
+                    list[safeIdx] = ch.copy(
+                        previousBody = ch.body,
+                        body = nextBody,
+                        status = ChapterStatus.EDITED,
+                    )
+                    destinationIndex = safeIdx
+                    badgeLabel = "CAP. ${safeIdx + 1}"
+                    notice = "Texto agregado al capítulo ${safeIdx + 1} (\"${ch.title}\")."
+                    manual.copy(chapters = list, approvedAt = null)
+                }
+            }
+            ChatToEditorMode.REPLACE -> {
+                if (manual.chapters.isEmpty()) {
+                    val resolvedTitle = newChapterTitle.trim().ifBlank { suggestChapterTitleFromText(payload) }
+                    val newChapter = ManualChapter(
+                        title = resolvedTitle,
+                        body = payload,
+                        status = ChapterStatus.EDITED,
+                    )
+                    destinationIndex = 0
+                    badgeLabel = "CAP. 1"
+                    notice = "Texto guardado en el capítulo 1: \"$resolvedTitle\"."
+                    manual.copy(chapters = listOf(newChapter), approvedAt = null)
+                } else {
+                    val safeIdx = (targetChapterIndex ?: _uiState.value.activeChapterIndex)
+                        .coerceIn(0, manual.chapters.lastIndex)
+                    val ch = manual.chapters[safeIdx]
+                    val list = manual.chapters.toMutableList()
+                    list[safeIdx] = ch.copy(
+                        previousBody = ch.body,
+                        body = payload,
+                        status = ChapterStatus.EDITED,
+                    )
+                    destinationIndex = safeIdx
+                    badgeLabel = "CAP. ${safeIdx + 1}"
+                    notice = "Capítulo ${safeIdx + 1} (\"${ch.title}\") actualizado desde el chat."
+                    manual.copy(chapters = list, approvedAt = null)
+                }
+            }
+        }
+
+        persistActive(updatedManual)
+        _uiState.update { state ->
+            val updatedMsgs = if (sourceMessageId != null) {
+                state.chatMessages.map { m ->
+                    if (m.id == sourceMessageId) m.copy(sentToEditorLabel = badgeLabel) else m
+                }.also { repository.saveChatHistory(it) }
+            } else {
+                state.chatMessages
+            }
+            state.copy(
+                chatMessages = updatedMsgs,
+                activeTab = if (navigateToEditor) AppTab.STUDIO else state.activeTab,
+                studioStep = if (navigateToEditor) destinationStep else state.studioStep,
+                activeChapterIndex = destinationIndex,
+                pdfPreviewBitmaps = emptyList(),
+                generatedPdfPages = 0,
+                snackbarMessage = notice,
+            )
+        }
+        return notice
+    }
+
+    fun sendLastChatToEditor(
+        mode: ChatToEditorMode,
+        chapterIndex: Int? = null,
+        newTitle: String = "",
+        navigateToEditor: Boolean = true,
+    ): String {
+        val candidate = _uiState.value.chatMessages.lastOrNull { m ->
+            m.isJarvis && m.text.isNotBlank() && m.text != "..." && !m.text.startsWith("Error:")
+        } ?: _uiState.value.chatMessages.lastOrNull { m ->
+            !m.isJarvis && m.text.isNotBlank()
+        }
+        if (candidate == null) {
+            val msg = "Todavía no hay una respuesta en el chat para enviar al editor."
+            showMessage(msg)
+            return msg
+        }
+        return sendTextToEditor(
+            text = candidate.text,
+            mode = mode,
+            targetChapterIndex = chapterIndex,
+            newChapterTitle = newTitle,
+            sourceMessageId = candidate.id,
+            navigateToEditor = navigateToEditor,
+        )
+    }
+
+    fun openEditorFromBadge(label: String) {
+        val manual = _uiState.value.activeManual
+        if (label.contains("INVESTIGACIÓN", ignoreCase = true)) {
+            _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.IDEA) }
+            return
+        }
+        val num = Regex("(\\d+)").find(label)?.groupValues?.get(1)?.toIntOrNull()
+        val idx = if (num != null && manual.chapters.isNotEmpty()) {
+            (num - 1).coerceIn(0, manual.chapters.lastIndex)
+        } else {
+            _uiState.value.activeChapterIndex.coerceIn(0, manual.chapters.lastIndex.coerceAtLeast(0))
+        }
+        _uiState.update {
+            it.copy(
+                activeTab = AppTab.STUDIO,
+                studioStep = StudioStep.DRAFT,
+                activeChapterIndex = idx,
+            )
         }
     }
 
@@ -1703,6 +2059,15 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     confirmVoiceAction("MAQUETANDO PDF", "A la orden. Compilando y maquetando tu manual en PDF.")
                     approveAllAndTypeset()
                 }
+            }
+            is VoiceCommand.SendLastChatToEditor -> {
+                val msg = sendLastChatToEditor(
+                    mode = cmd.mode,
+                    chapterIndex = cmd.chapterIndex,
+                    newTitle = cmd.newTitle,
+                    navigateToEditor = true,
+                )
+                confirmVoiceAction("ENVIADO AL EDITOR", msg)
             }
             is VoiceCommand.AskJarvis -> {
                 _uiState.update {

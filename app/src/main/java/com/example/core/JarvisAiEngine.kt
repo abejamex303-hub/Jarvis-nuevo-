@@ -14,6 +14,84 @@ data class OutlineResult(
     val chapters: List<ManualChapter>,
 )
 
+data class EditorTransferDirective(
+    val mode: ChatToEditorMode,
+    val content: String,
+    val title: String = "",
+    val chapterIndex: Int? = null,
+)
+
+data class ParsedChatReply(
+    val visibleText: String,
+    val editorTransfer: EditorTransferDirective? = null,
+)
+
+fun parseEditorTransferDirective(rawReply: String): ParsedChatReply {
+    val pattern = Regex(
+        """\[\[ENVIAR_EDITOR:([^\]]*)]]([\s\S]*?)\[\[/ENVIAR_EDITOR]]""",
+        RegexOption.IGNORE_CASE,
+    )
+    val match = pattern.find(rawReply) ?: return ParsedChatReply(visibleText = rawReply.trim())
+    val header = match.groupValues[1].trim()
+    val payload = match.groupValues[2].trim()
+    if (payload.isBlank()) {
+        val cleaned = rawReply.replace(match.value, "").trim()
+        return ParsedChatReply(visibleText = cleaned.ifBlank { rawReply.trim() })
+    }
+    val parts = header.split("|").map { it.trim() }
+    val rawMode = parts.getOrNull(0).orEmpty().lowercase()
+    val rawArg = parts.getOrNull(1).orEmpty()
+
+    var mode = ChatToEditorMode.APPEND
+    var newTitle = ""
+    var chapterIndex: Int? = null
+
+    when {
+        rawMode.startsWith("nuevo") -> {
+            mode = ChatToEditorMode.NEW_CHAPTER
+            newTitle = rawArg
+        }
+        rawMode.startsWith("reemplazar") -> {
+            mode = ChatToEditorMode.REPLACE
+            chapterIndex = rawArg.toIntOrNull()?.takeIf { it >= 1 }?.minus(1)
+        }
+        rawMode.startsWith("investigacion") || rawMode.startsWith("investigación") -> {
+            mode = ChatToEditorMode.RESEARCH
+        }
+        else -> {
+            mode = ChatToEditorMode.APPEND
+            chapterIndex = rawArg.toIntOrNull()?.takeIf { it >= 1 }?.minus(1)
+        }
+    }
+
+    val cleanedVisible = rawReply.replace(match.value, payload).trim()
+    return ParsedChatReply(
+        visibleText = cleanedVisible,
+        editorTransfer = EditorTransferDirective(
+            mode = mode,
+            content = payload,
+            title = newTitle,
+            chapterIndex = chapterIndex,
+        ),
+    )
+}
+
+fun suggestChapterTitleFromText(text: String): String {
+    val firstMeaningfulLine = text.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotBlank() }
+        .orEmpty()
+        .removePrefix("### ")
+        .removePrefix("## ")
+        .removePrefix("# ")
+        .removePrefix("- ")
+        .removePrefix("* ")
+        .trim()
+    if (firstMeaningfulLine.isBlank()) return "Nota desde chat"
+    val clean = firstMeaningfulLine.replace(Regex("[*_`]"), "").trim()
+    return if (clean.length <= 52) clean else clean.take(49).trimEnd() + "..."
+}
+
 fun describeAiError(e: Exception, fallback: String): String {
     val raw = e.localizedMessage?.trim().takeUnless { it.isNullOrBlank() }
         ?: e.message?.trim().takeUnless { it.isNullOrBlank() }
@@ -105,6 +183,7 @@ class JarvisAiEngine(
         libraryFragments: String,
         config: SecondaryAiConfig,
         skills: List<AiSkill> = emptyList(),
+        activeManualContext: String = "",
         onChunk: (String) -> Unit,
     ): String {
         val recentHistory = history.takeLast(16)
@@ -117,7 +196,19 @@ class JarvisAiEngine(
                 "Si no bastan, dilo con honestidad.\nPregunta del usuario: $prompt"
         }
 
-        val systemPrompt = baseChatSystem + buildSkillsInstruction(skills, forManuals = false)
+        val editorBridgePrompt = """
+            
+            Integración con el Editor de Manuales:
+            $activeManualContext
+            SOLO cuando el usuario te pida explícitamente redactar/generar/enviar/guardar/agregar/poner contenido directamente en el editor, en un capítulo o en las notas de investigación, envuelve el texto editorial listo para el manual con una sola de estas etiquetas exactas:
+            - Agregar al capítulo activo (o número opcional): [[ENVIAR_EDITOR:agregar]] ... [[/ENVIAR_EDITOR]] o [[ENVIAR_EDITOR:agregar|2]] ... [[/ENVIAR_EDITOR]]
+            - Crear un nuevo capítulo: [[ENVIAR_EDITOR:nuevo|Título del capítulo]] ... [[/ENVIAR_EDITOR]]
+            - Reemplazar un capítulo (solo si el usuario lo pide): [[ENVIAR_EDITOR:reemplazar]] ... [[/ENVIAR_EDITOR]]
+            - Guardar en notas de investigación: [[ENVIAR_EDITOR:investigacion]] ... [[/ENVIAR_EDITOR]]
+            No uses estas etiquetas en preguntas normales donde el usuario no pidió mandarlo al editor.
+        """.trimIndent()
+
+        val systemPrompt = baseChatSystem + "\n" + editorBridgePrompt + buildSkillsInstruction(skills, forManuals = false)
         val messages = recentHistory.map { msg ->
             (if (msg.isJarvis) "assistant" else "user") to msg.text
         } + ("user" to finalPrompt)
@@ -175,18 +266,29 @@ class JarvisAiEngine(
         config: SecondaryAiConfig,
         skills: List<AiSkill> = emptyList(),
     ): OutlineResult {
-        val desiredChapters = (project.targetPages / 4).coerceIn(4, 10)
+        val unlimited = project.targetPages <= 0
+        val desiredChapters = if (unlimited) 0 else (project.targetPages / 4).coerceAtLeast(1)
+        val lengthGuidance = if (unlimited) {
+            "Extensión: SIN límite de páginas ni de capítulos. Diseña exactamente la cantidad de capítulos que el tema requiera para quedar completo, práctico y profundo."
+        } else {
+            "Meta elegida por el usuario: aproximadamente ${project.targetPages} páginas en total (~$desiredChapters capítulos sugeridos, sin límite rígido de palabras por capítulo)."
+        }
+        val exactRule = if (unlimited) {
+            "Organiza los capítulos lógicamente desde lo básico hasta la aplicación práctica y lista de verificación final."
+        } else {
+            "Genera aproximadamente $desiredChapters capítulos ordenados lógicamente desde lo básico hasta la aplicación práctica y lista de verificación final."
+        }
         val prompt = """
             Diseña la estructura editorial completa de un manual práctico en ${project.language}.
             Idea del usuario: ${project.idea}
             Público objetivo: ${project.audience}
             Tono editorial: ${project.tone.label} — ${project.tone.instruction}
-            Cantidad orientativa de capítulos: $desiredChapters capítulos (sin límite fijo de palabras).
+            $lengthGuidance
 
             Base de investigación disponible:
             $researchReport
 
-            Genera exactamente $desiredChapters capítulos ordenados lógicamente desde lo básico hasta la aplicación práctica y lista de verificación final.
+            $exactRule
             Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta (sin texto extra):
             {"title":"...","subtitle":"...","summary":"...","chapters":[{"title":"...","objective":"..."}]}
         """.trimIndent()
@@ -250,7 +352,14 @@ class JarvisAiEngine(
             $memorySection
             Capítulo que debes escribir ahora: "${chapter.title}"
             Objetivo del capítulo: ${chapter.objective}
-            Extensión: Sin límite rígido de palabras. Desarrolla el capítulo de forma completa, útil y clara, cubriendo todo lo necesario sin recortar ni rellenar.
+            Extensión: ${
+            if (project.targetPages <= 0) {
+                "Sin límite rígido de páginas ni de palabras. Desarrolla el capítulo de forma completa, útil y clara, cubriendo todo lo necesario sin recortar ni rellenar."
+            } else {
+                val wordsPerChapter = (project.targetPages * 320 / project.chapters.size.coerceAtLeast(1)).coerceAtLeast(250)
+                "El usuario eligió una meta aproximada de ${project.targetPages} páginas totales (~$wordsPerChapter palabras orientativas para este capítulo). Desarrolla el tema con la profundidad adecuada sin rellenar ni recortar ideas clave."
+            }
+        }
 
             Base de investigación:
             $researchReport

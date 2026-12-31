@@ -133,3 +133,109 @@ fun buildSkillsInstruction(skills: List<AiSkill>, forManuals: Boolean): String {
         }
     }.trimEnd()
 }
+
+/**
+ * Parses a Markdown (.md / SKILL.md) file into an [AiSkill].
+ * Supports optional YAML frontmatter (`name`, `description`, `scope`),
+ * falls back to the first `# Heading`, and finally to [fallbackFileName].
+ */
+fun parseMarkdownSkill(rawMarkdown: String, fallbackFileName: String = ""): AiSkill? {
+    val normalized = rawMarkdown
+        .removePrefix("\uFEFF")
+        .replace("\r\n", "\n")
+        .replace('\r', '\n')
+        .trim()
+    if (normalized.isBlank()) return null
+
+    var yamlName = ""
+    var yamlDescription = ""
+    var yamlScope: SkillScope? = null
+    var body = normalized
+
+    val frontmatterMatch = Regex("^---\\s*\\n([\\s\\S]*?)\\n---\\s*(?:\\n|$)").find(normalized)
+    if (frontmatterMatch != null) {
+        val header = frontmatterMatch.groupValues[1]
+        body = normalized.substring(frontmatterMatch.range.last + 1).trim()
+        val lines = header.lines()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            val kv = Regex("^([a-zA-Z0-9_-]+)\\s*:\\s*(.*)$").matchEntire(line.trim())
+            if (kv != null) {
+                val key = kv.groupValues[1].lowercase()
+                var value = kv.groupValues[2].trim()
+                if (value == ">" || value == "|-" || value == "|" || value == ">-") {
+                    val blockLines = mutableListOf<String>()
+                    i++
+                    while (i < lines.size && (lines[i].startsWith(" ") || lines[i].startsWith("\t") || lines[i].isBlank())) {
+                        val trimmed = lines[i].trim()
+                        if (trimmed.isNotEmpty()) blockLines.add(trimmed)
+                        i++
+                    }
+                    value = blockLines.joinToString(" ")
+                    i-- // compensated by loop increment
+                } else {
+                    value = value.removeSurrounding("\"").removeSurrounding("'").trim()
+                }
+                when (key) {
+                    "name", "nombre", "title", "titulo" -> if (value.isNotBlank()) yamlName = value
+                    "description", "descripcion", "summary", "resumen" -> if (value.isNotBlank()) yamlDescription = value
+                    "scope", "alcance" -> {
+                        val low = value.lowercase()
+                        yamlScope = if (low.contains("solo chat") || low == "chat" || low == "chat_only") {
+                            SkillScope.CHAT_ONLY
+                        } else {
+                            SkillScope.CHAT_AND_MANUALS
+                        }
+                    }
+                }
+            }
+            i++
+        }
+    }
+
+    // If the Markdown body is empty, abort rather than creating a blank skill
+    val cleanInstructions = body.ifBlank { return null }.take(MAX_SKILL_CHARS)
+
+    // Determine skill name: YAML > first H1 heading > cleaned file name
+    val headingName = Regex("^#\\s+(.+)$", RegexOption.MULTILINE)
+        .find(body)
+        ?.groupValues?.get(1)
+        ?.trim()
+        .orEmpty()
+    val fileDerivedName = fallbackFileName
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .replace(Regex("\\.(md|markdown|txt)$", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("[-_]+"), " ")
+        .trim()
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+    val finalName = yamlName
+        .ifBlank { headingName }
+        .ifBlank { fileDerivedName }
+        .ifBlank { "Habilidad Markdown" }
+        .take(80)
+
+    val scope = yamlScope ?: SkillScope.CHAT_AND_MANUALS
+    val finalDesc = yamlDescription
+        .ifBlank {
+            body.lineSequence()
+                .map { it.trim() }
+                .firstOrNull { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("---") }
+                ?.replace(Regex("[*_`\\[\\]]+"), "")
+                ?.take(140)
+                .orEmpty()
+        }
+        .ifBlank { if (scope == SkillScope.CHAT_ONLY) "Solo chat (.md)" else "Chat y manuales (.md)" }
+        .take(200)
+
+    return AiSkill(
+        name = finalName,
+        description = finalDesc,
+        instructions = cleanInstructions,
+        scope = scope,
+        isBuiltIn = false,
+        enabled = true,
+    )
+}

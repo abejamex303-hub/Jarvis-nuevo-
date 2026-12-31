@@ -32,6 +32,11 @@ sealed interface VoiceCommand {
     data object GenerateChapterImages : VoiceCommand
     data object GenerateCurrentImage : VoiceCommand
     data object BuildPdf : VoiceCommand
+    data class SendLastChatToEditor(
+        val mode: ChatToEditorMode = ChatToEditorMode.APPEND,
+        val chapterIndex: Int? = null,
+        val newTitle: String = "",
+    ) : VoiceCommand
 
     // --- Navigation & System ---
     data class NavigateTab(val tab: AppTab) : VoiceCommand
@@ -71,6 +76,7 @@ object VoiceCommandParser {
         VoiceCommandSample("EDITOR", "Amplía este capítulo", "Agrega ejemplos prácticos y lista de verificación"),
         VoiceCommandSample("EDITOR", "Lee este capítulo", "Narra el capítulo activo en voz alta"),
         VoiceCommandSample("EDITOR", "Anota: ...", "Dicta y agrega un párrafo al capítulo actual"),
+        VoiceCommandSample("EDITOR", "Manda esto al editor", "Envía la última respuesta del chat al manual"),
         VoiceCommandSample("EDITOR", "Nuevo capítulo sobre ...", "Crea un capítulo con ese título"),
         VoiceCommandSample("EDITOR", "Siguiente verificar", "Salta al próximo dato [VERIFICAR]"),
         VoiceCommandSample("EDITOR", "Resumen del manual", "Reporta capítulos, palabras, páginas e imágenes"),
@@ -245,7 +251,8 @@ object VoiceCommandParser {
             return VoiceCommand.OpenAiSettings
         }
 
-        // 13. Chief Editor commands (enhance, read, dictate, add chapter, verify jump)
+        // 13. Chief Editor commands (send chat to editor, enhance, read, dictate, add chapter, verify jump)
+        parseSendChatToEditor(cmd, strippedOriginal)?.let { return it }
         if (cmd.contains("corrige") || cmd.contains("corregir") || cmd.contains("ortografia") || cmd.contains("revisa el estilo")) {
             return VoiceCommand.EnhanceCurrentChapter(EnhanceMode.CORREGIR)
         }
@@ -370,6 +377,55 @@ object VoiceCommandParser {
 
         // Default: send open question straight to JARVIS AI
         return VoiceCommand.AskJarvis(strippedOriginal)
+    }
+
+    private fun parseSendChatToEditor(cmd: String, original: String): VoiceCommand.SendLastChatToEditor? {
+        val actionVerbs = listOf(
+            "manda", "mandar", "mandalo", "mandala", "envia", "enviar", "envialo", "enviala",
+            "pasa", "pasar", "pasalo", "pasala", "guarda", "guardar", "guardalo", "guardala",
+            "lleva", "llevar", "llevalo", "copia", "copiar", "agrega", "agregar", "inserta", "insertar",
+            "mete", "pon", "poner", "ponlo", "ponla", "convierte",
+        )
+        val hasAction = actionVerbs.any { cmd == it || cmd.startsWith("$it ") }
+        val targetIsEditor = cmd.contains("al editor") || cmd.contains("en el editor") ||
+            cmd.contains("al manual") || cmd.contains("en el manual") ||
+            cmd.contains("como nuevo capitulo") || cmd.contains("como capitulo") ||
+            cmd.contains("a un nuevo capitulo") || cmd.contains("al capitulo") ||
+            cmd.contains("en el capitulo") || cmd.contains("a investigacion") ||
+            cmd.contains("notas de investigacion")
+        val refersToLast = cmd.contains("esto") || cmd.contains("eso") ||
+            cmd.contains("respuesta") || cmd.contains("ultimo") || cmd.contains("ultima") ||
+            cmd.contains("mensaje") || cmd.contains("texto") || cmd.contains("informacion") ||
+            cmd.contains("mandalo") || cmd.contains("mandala") || cmd.contains("envialo") ||
+            cmd.contains("enviala") || cmd.contains("pasalo") || cmd.contains("pasala") ||
+            cmd.contains("guardalo") || cmd.contains("guardala") || cmd.contains("llevalo") ||
+            cmd.contains("ponlo") || cmd.contains("ponla") || cmd.contains("al editor") ||
+            cmd.contains("en el editor")
+
+        val replaceMatch = cmd.contains("reemplaza el capitulo") && (cmd.contains("con esto") || cmd.contains("con eso") || cmd.contains("respuesta"))
+        if (replaceMatch) {
+            return VoiceCommand.SendLastChatToEditor(mode = ChatToEditorMode.REPLACE)
+        }
+        if (!hasAction || !targetIsEditor || !refersToLast) return null
+
+        if (cmd.contains("investigacion")) {
+            return VoiceCommand.SendLastChatToEditor(mode = ChatToEditorMode.RESEARCH)
+        }
+        if (cmd.contains("nuevo capitulo") || cmd.contains("como capitulo")) {
+            val titleMatch = Regex("(?i)(?:llamado|titulado|sobre|de)\\s+(.+)$").find(original)
+            val title = titleMatch?.groupValues?.get(1)?.trim().orEmpty()
+            return VoiceCommand.SendLastChatToEditor(
+                mode = ChatToEditorMode.NEW_CHAPTER,
+                newTitle = title,
+            )
+        }
+        val chapterMatch = Regex("capitulo\\s+([a-z0-9]+)").find(cmd)
+        val chIdx = chapterMatch?.groupValues?.get(1)?.let { token ->
+            token.toIntOrNull() ?: numberWords[token]
+        }?.takeIf { it >= 1 }?.minus(1)
+
+        val mode = if (cmd.contains("reemplaza")) ChatToEditorMode.REPLACE else ChatToEditorMode.APPEND
+        return VoiceCommand.SendLastChatToEditor(mode = mode, chapterIndex = chIdx)
     }
 
     private fun parseAlarmTime(cmd: String): Pair<Int, Int>? {

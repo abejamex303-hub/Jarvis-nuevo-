@@ -8,6 +8,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,8 +54,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.ChatMessage
+import com.example.core.ChatToEditorMode
+import com.example.core.ManualChapter
 import com.example.ui.components.AlienIcons
 import com.example.ui.components.OjoVigilante
+import com.example.ui.components.SendToEditorDialog
 import com.example.ui.theme.ApprovedLime
 import com.example.ui.theme.ArmorDisabledBorder
 import com.example.ui.theme.ArmorDisabledBottom
@@ -69,7 +74,7 @@ import com.example.ui.theme.OverlordCrimson
 import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.SurfaceCardSolid
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun JarvisChatScreen(
     messages: List<ChatMessage>,
@@ -79,6 +84,9 @@ fun JarvisChatScreen(
     ttsEnabled: Boolean,
     useLibrary: Boolean,
     libraryCount: Int,
+    activeManualTitle: String = "Manual sin título",
+    activeManualChapters: List<ManualChapter> = emptyList(),
+    activeChapterIndex: Int = 0,
     onSendMessage: (String) -> Unit,
     onStartVoice: () -> Unit,
     onStopAll: () -> Unit,
@@ -87,10 +95,13 @@ fun JarvisChatScreen(
     onOpenAiSettings: () -> Unit = {},
     onClearChat: () -> Unit,
     onCreateManualFromIdea: (String) -> Unit,
+    onSendToEditor: (messageId: String, text: String, mode: ChatToEditorMode, chapterIndex: Int?, newTitle: String) -> Unit = { _, _, _, _, _ -> },
+    onOpenEditorFromBadge: (String) -> Unit = {},
     onCopiedNotice: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     var inputText by remember { mutableStateOf("") }
+    var messageForEditor by remember { mutableStateOf<ChatMessage?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
@@ -288,23 +299,74 @@ fun JarvisChatScreen(
                                         color = ApprovedLime,
                                     )
                                 }
-                                if (!msg.isJarvis && msg.text.length >= 12) {
-                                    TextButton(
-                                        onClick = { onCreateManualFromIdea(msg.text) },
-                                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
+                                val canSendToEditor = msg.text.isNotBlank() &&
+                                    msg.text != "..." &&
+                                    !msg.text.startsWith("Error:")
+                                if (canSendToEditor || msg.sentToEditorLabel != null) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
-                                        Icon(
-                                            AlienIcons.ReactorFilled,
-                                            contentDescription = null,
-                                            tint = EditorialGold,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "Convertir en manual autónomo",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = EditorialGold,
-                                        )
+                                        if (canSendToEditor) {
+                                            TextButton(
+                                                onClick = { messageForEditor = msg },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                modifier = Modifier.testTag("chat_send_to_editor_${msg.id}"),
+                                            ) {
+                                                Icon(
+                                                    AlienIcons.GlyphStylus,
+                                                    contentDescription = null,
+                                                    tint = ResearchCyan,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    text = "Enviar al editor",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ResearchCyan,
+                                                )
+                                            }
+                                        }
+                                        val sentLabel = msg.sentToEditorLabel
+                                        if (!sentLabel.isNullOrBlank()) {
+                                            TextButton(
+                                                onClick = { onOpenEditorFromBadge(sentLabel) },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                modifier = Modifier.testTag("chat_open_editor_badge_${msg.id}"),
+                                            ) {
+                                                Icon(
+                                                    AlienIcons.SealCheck,
+                                                    contentDescription = null,
+                                                    tint = ApprovedLime,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    text = "ENVIADO · $sentLabel",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ApprovedLime,
+                                                )
+                                            }
+                                        }
+                                        if (!msg.isJarvis && msg.text.length >= 12) {
+                                            TextButton(
+                                                onClick = { onCreateManualFromIdea(msg.text) },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                            ) {
+                                                Icon(
+                                                    AlienIcons.ReactorFilled,
+                                                    contentDescription = null,
+                                                    tint = EditorialGold,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    text = "Convertir en manual",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = EditorialGold,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -415,6 +477,21 @@ fun JarvisChatScreen(
                 }
             }
             Spacer(Modifier.height(4.dp))
+        }
+
+        val targetMessage = messageForEditor
+        if (targetMessage != null) {
+            SendToEditorDialog(
+                manualTitle = activeManualTitle,
+                chapters = activeManualChapters,
+                initialChapterIndex = activeChapterIndex,
+                messageText = targetMessage.text,
+                onDismiss = { messageForEditor = null },
+                onConfirm = { mode, chIdx, newTitle ->
+                    onSendToEditor(targetMessage.id, targetMessage.text, mode, chIdx, newTitle)
+                    messageForEditor = null
+                },
+            )
         }
     }
 }

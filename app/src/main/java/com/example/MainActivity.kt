@@ -281,6 +281,9 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                     ttsEnabled = state.ttsEnabled,
                                     useLibrary = state.useLibraryInChat,
                                     libraryCount = state.libraryBooks.size,
+                                    activeManualTitle = state.activeManual.displayTitle,
+                                    activeManualChapters = state.activeManual.chapters,
+                                    activeChapterIndex = state.activeChapterIndex,
                                     onSendMessage = { vm.sendChatMessage(it) },
                                     onStartVoice = requestVoice,
                                     onStopAll = { vm.stopVoiceAndChat() },
@@ -289,6 +292,17 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                     onOpenAiSettings = { vm.openAiEngineDialog() },
                                     onClearChat = { vm.clearChat() },
                                     onCreateManualFromIdea = { vm.startNewManual(it) },
+                                    onSendToEditor = { msgId, text, mode, chIdx, newTitle ->
+                                        vm.sendTextToEditor(
+                                            text = text,
+                                            mode = mode,
+                                            targetChapterIndex = chIdx,
+                                            newChapterTitle = newTitle,
+                                            sourceMessageId = msgId,
+                                            navigateToEditor = true,
+                                        )
+                                    },
+                                    onOpenEditorFromBadge = { vm.openEditorFromBadge(it) },
                                     onCopiedNotice = { vm.showMessage(it) },
                                 )
                                 AppTab.LIBRARY -> LibraryScreen(
@@ -388,6 +402,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                             onAddSkill = { n, i, s -> vm.addCustomSkill(n, i, s) },
                             onUpdateSkill = { id, n, i, s -> vm.updateCustomSkill(id, n, i, s) },
                             onDeleteSkill = { vm.deleteCustomSkill(it) },
+                            onImportSkillMarkdown = { vm.importSkillsFromMarkdown(it) },
                         )
                     }
                 }
