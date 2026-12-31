@@ -71,10 +71,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.core.AiSkill
+import com.example.core.CustomVoiceConfig
 import com.example.core.MAX_SKILL_CHARS
 import com.example.core.SecondaryAiConfig
 import com.example.core.SecondaryProvider
@@ -109,6 +111,13 @@ fun AiEngineDialog(
     onUpdateSkill: (String, String, String, SkillScope) -> Unit,
     onDeleteSkill: (String) -> Unit,
     onImportSkillMarkdown: (List<Uri>) -> Unit = {},
+    customVoiceConfig: CustomVoiceConfig = CustomVoiceConfig(),
+    testingCustomVoice: Boolean = false,
+    customVoiceTestStatus: String? = null,
+    customVoiceTestSuccess: Boolean? = null,
+    onTestCustomVoice: (CustomVoiceConfig) -> Unit = {},
+    onSaveCustomVoice: (CustomVoiceConfig) -> Unit = {},
+    onClearCustomVoice: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -193,9 +202,9 @@ fun AiEngineDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            SectionEyebrow("CONFIGURACIÓN DE IA", accent = EditorialGold)
+                            SectionEyebrow("CONFIGURACIÓN DE IA Y VOZ", accent = EditorialGold)
                             Text(
-                                text = "Motores IA y habilidades",
+                                text = "Motores, habilidades y voz",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
@@ -224,8 +233,9 @@ fun AiEngineDialog(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         listOf(
-                            0 to "Motores IA",
-                            1 to "Habilidades ($activeSkillsCount)",
+                            0 to "Motores",
+                            1 to "Skills ($activeSkillsCount)",
+                            2 to "Voz",
                         ).forEach { (tabIdx, title) ->
                             val selected = selectedTab == tabIdx
                             Box(
@@ -624,7 +634,7 @@ fun AiEngineDialog(
                             onClick = { onSave(draft) },
                             modifier = Modifier.testTag("ai_save_button"),
                         )
-                    } else {
+                    } else if (selectedTab == 1) {
                         // ---- SKILLS TAB ----
                         Surface(
                             shape = CutCornerShape(6.dp),
@@ -798,13 +808,13 @@ fun AiEngineDialog(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "CARGAR HABILIDAD (.MD)",
+                                    text = "Cargar habilidad (.md)",
                                     color = ResearchCyan,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }
                             Text(
-                                text = "Acepta archivos .md o SKILL.md (con o sin cabecera YAML name/description/scope).",
+                                text = "Acepta archivos .md o SKILL.md (con o sin cabecera YAML).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -831,7 +841,7 @@ fun AiEngineDialog(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "AGREGAR HABILIDAD PROPIA",
+                                    text = "Agregar habilidad",
                                     color = EditorialGold,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
@@ -847,6 +857,17 @@ fun AiEngineDialog(
                         ) {
                             Text("LISTO", color = MaterialTheme.colorScheme.onSurface)
                         }
+                    } else {
+                        CustomVoiceSettingsTab(
+                            initialConfig = customVoiceConfig,
+                            testing = testingCustomVoice,
+                            testStatus = customVoiceTestStatus,
+                            testSuccess = customVoiceTestSuccess,
+                            onTest = onTestCustomVoice,
+                            onSave = onSaveCustomVoice,
+                            onClear = onClearCustomVoice,
+                            onDismiss = onDismiss,
+                        )
                     }
                 }
             }
@@ -880,17 +901,35 @@ private fun SkillItemCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = skill.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        StatusBadge(
+                            text = skill.scope.label,
+                            containerColor = accent.copy(alpha = 0.14f),
+                            contentColor = accent,
+                        )
+                    }
                     Text(
-                        text = skill.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    StatusBadge(
-                        text = skill.scope.label.uppercase(),
-                        containerColor = accent.copy(alpha = 0.14f),
-                        contentColor = accent,
+                        text = skill.description.ifBlank { skill.instructions.take(100) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Switch(
@@ -899,11 +938,6 @@ private fun SkillItemCard(
                     modifier = Modifier.testTag("skill_switch_${skill.id}"),
                 )
             }
-            Text(
-                text = skill.description.ifBlank { skill.instructions.take(140) },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (onEdit != null || onDelete != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

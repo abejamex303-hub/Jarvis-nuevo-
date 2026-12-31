@@ -1,10 +1,12 @@
 package com.example
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,7 +42,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,11 +123,32 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
         if (uri != null) vm.saveMarkdownToUri(uri)
     }
 
+    var pendingEnableAlexa by remember { mutableStateOf(false) }
+
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) vm.startVoiceListening()
-        else vm.showMessage("Se necesita permiso de micrófono para dictar por voz.")
+        val enableAlexa = pendingEnableAlexa
+        pendingEnableAlexa = false
+        if (granted) {
+            if (enableAlexa) vm.toggleAlexaMode()
+            else vm.startVoiceListening()
+        } else {
+            vm.showMessage("Se necesita permiso de micrófono para usar voz y modo Alexa.")
+        }
+    }
+
+    val systemSpeechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                vm.handleSystemSpeechResult(spoken)
+            }
+        }
     }
 
     val requestVoice: () -> Unit = {
@@ -132,7 +157,34 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) vm.startVoiceListening()
-        else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        else {
+            pendingEnableAlexa = false
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    val requestToggleAlexa: () -> Unit = {
+        if (state.alexaModeEnabled) {
+            vm.toggleAlexaMode()
+        } else {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) vm.toggleAlexaMode()
+            else {
+                pendingEnableAlexa = true
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val launchSystemMic: () -> Unit = {
+        runCatching {
+            systemSpeechLauncher.launch(vm.buildSystemSpeechIntent())
+        }.onFailure {
+            vm.showMessage("Este dispositivo no tiene un diálogo de voz del sistema disponible.")
+        }
     }
 
     val openExternalUrl: (String, String?) -> Unit = { url, sourceId ->
@@ -363,14 +415,25 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                     VoiceCommandOverlay(
                         visible = state.voiceOverlayVisible,
                         isListening = state.isListening,
+                        isThinking = state.chatBusy && state.voiceOverlayVisible,
                         alexaModeEnabled = state.alexaModeEnabled,
                         voiceRms = state.voiceRms,
                         partialText = state.voicePartialText,
                         lastCommandBadge = state.voiceLastCommand,
+                        lastReply = state.voiceLastReply,
+                        needsLangPackHelp = state.voiceNeedsLangPackHelp,
+                        needsNotificationHelp = state.voiceNeedsNotificationHelp,
                         showHelp = state.showVoiceHelp,
                         onStartListening = requestVoice,
                         onStopListening = { vm.stopVoiceAndChat() },
-                        onToggleAlexaMode = { vm.toggleAlexaMode() },
+                        onToggleAlexaMode = requestToggleAlexa,
+                        onUseSystemMic = launchSystemMic,
+                        onOpenAiSettings = {
+                            vm.dismissVoiceOverlay()
+                            vm.openAiEngineDialog()
+                        },
+                        onOpenNotificationAccess = { vm.openNotificationAccessSettings() },
+                        onOpenVoiceSettings = { vm.openVoiceLanguageSettings() },
                         onRunQuickCommand = { vm.executeQuickVoiceCommand(it) },
                         onToggleHelp = {
                             if (state.showVoiceHelp) vm.startVoiceListening()
@@ -403,6 +466,13 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                             onUpdateSkill = { id, n, i, s -> vm.updateCustomSkill(id, n, i, s) },
                             onDeleteSkill = { vm.deleteCustomSkill(it) },
                             onImportSkillMarkdown = { vm.importSkillsFromMarkdown(it) },
+                            customVoiceConfig = state.customVoiceConfig,
+                            testingCustomVoice = state.testingCustomVoice,
+                            customVoiceTestStatus = state.customVoiceTestStatus,
+                            customVoiceTestSuccess = state.customVoiceTestSuccess,
+                            onTestCustomVoice = { vm.testCustomVoiceConfig(it) },
+                            onSaveCustomVoice = { vm.saveCustomVoiceConfig(it) },
+                            onClearCustomVoice = { vm.clearCustomVoiceConfig() },
                         )
                     }
                 }

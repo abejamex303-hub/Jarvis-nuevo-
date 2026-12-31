@@ -15,7 +15,12 @@ import com.example.core.ChapterImageStyle
 import com.example.core.ChapterStatus
 import com.example.core.ChatMessage
 import com.example.core.ChatToEditorMode
+import com.example.core.CloudVoiceKeys
+import com.example.core.CustomVoiceConfig
+import com.example.core.CustomVoiceStore
 import com.example.core.EnhanceMode
+import com.example.core.IncomingMessageHub
+import com.example.core.InternetResearchClient
 import com.example.core.JarvisAiEngine
 import com.example.core.LayoutOptions
 import com.example.core.LibraryBookInfo
@@ -35,6 +40,7 @@ import com.example.core.Retrieval
 import com.example.core.SecondaryAiClient
 import com.example.core.SecondaryAiConfig
 import com.example.core.SecondaryAiStore
+import com.example.core.SecondaryProvider
 import com.example.core.SkillScope
 import com.example.core.StudioStep
 import com.example.core.VoiceCommand
@@ -83,6 +89,9 @@ data class AppUiState(
     val voicePartialText: String = "",
     val voiceOverlayVisible: Boolean = false,
     val voiceLastCommand: String? = null,
+    val voiceLastReply: String? = null,
+    val voiceNeedsLangPackHelp: Boolean = false,
+    val voiceNeedsNotificationHelp: Boolean = false,
     val showVoiceHelp: Boolean = false,
     val generatedPdfFile: File? = null,
     val generatedPdfPages: Int = 0,
@@ -97,16 +106,22 @@ data class AppUiState(
     val secondaryTestStatus: String? = null,
     val secondaryTestSuccess: Boolean? = null,
     val lastUsedEngine: String = "Groq",
+    val customVoiceConfig: CustomVoiceConfig = CustomVoiceConfig(),
+    val testingCustomVoice: Boolean = false,
+    val customVoiceTestStatus: String? = null,
+    val customVoiceTestSuccess: Boolean? = null,
 )
 
 class JarvisViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ManualRepository(application)
     private val libraryManager = LibraryManager(application)
     private val secondaryStore = SecondaryAiStore(application)
+    private val customVoiceStore = CustomVoiceStore(application)
     private val skillsStore = AiSkillsStore(application)
     private val secondaryClient = SecondaryAiClient()
     private val aiEngine = JarvisAiEngine(secondaryClient)
     private val imageEngine = ChapterImageEngine(application, secondaryClient)
+    private val internetClient = InternetResearchClient(application)
     private val voice = VoiceController(application)
 
     private var pipelineJob: Job? = null
@@ -121,7 +136,23 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val loadedConfig = secondaryStore.load()
         val loadedKeys = secondaryStore.loadKeysByFamily()
         val loadedSkills = skillsStore.load()
+        val loadedVoiceConfig = customVoiceStore.load()
         secondaryClient.attachKeyStore(secondaryStore)
+        voice.attachCloudKeysProvider {
+            val keys = secondaryStore.loadKeysByFamily()
+            val current = _uiState.value.secondaryConfig
+            val geminiModel = if (current.provider.family == "GEMINI" && current.model.isNotBlank()) {
+                current.model
+            } else {
+                SecondaryProvider.GEMINI_FLASH.defaultModel
+            }
+            CloudVoiceKeys(
+                groqKey = keys["GROQ"].orEmpty(),
+                geminiKey = keys["GEMINI"].orEmpty(),
+                geminiModel = geminiModel,
+            )
+        }
+        voice.attachCustomVoiceProvider { _uiState.value.customVoiceConfig }
         val loadedChat = repository.loadChatHistory().ifEmpty {
             listOf(
                 ChatMessage(
@@ -146,6 +177,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             savedKeysByFamily = loadedKeys,
             skills = loadedSkills,
             lastUsedEngine = loadedConfig.provider.label,
+            customVoiceConfig = loadedVoiceConfig,
         )
     }
 
@@ -155,6 +187,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 showAiEngineDialog = true,
                 secondaryTestStatus = null,
                 secondaryTestSuccess = null,
+                customVoiceTestStatus = null,
+                customVoiceTestSuccess = null,
             )
         }
     }
@@ -166,7 +200,87 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 testingSecondary = false,
                 secondaryTestStatus = null,
                 secondaryTestSuccess = null,
+                testingCustomVoice = false,
+                customVoiceTestStatus = null,
+                customVoiceTestSuccess = null,
             )
+        }
+    }
+
+    fun saveCustomVoiceConfig(config: CustomVoiceConfig) {
+        val clean = config.copy(
+            endpoint = config.cleanEndpoint,
+            apiKey = config.cleanApiKey,
+            voiceId = config.voiceId.trim(),
+            model = config.model.trim(),
+            speed = config.speed.coerceIn(0.7f, 1.4f),
+        )
+        customVoiceStore.save(clean)
+        val msg = when {
+            clean.enabled && clean.isConfigured ->
+                "Voz personalizada (${clean.provider.shortLabel}) guardada."
+            clean.enabled ->
+                "Configuración guardada. Completa la URL HTTPS para activarla."
+            else -> "Usando la voz integrada del teléfono."
+        }
+        _uiState.update {
+            it.copy(
+                customVoiceConfig = clean,
+                showAiEngineDialog = false,
+                testingCustomVoice = false,
+                customVoiceTestStatus = null,
+                customVoiceTestSuccess = null,
+                snackbarMessage = msg,
+            )
+        }
+    }
+
+    fun clearCustomVoiceConfig() {
+        customVoiceStore.clear()
+        _uiState.update {
+            it.copy(
+                customVoiceConfig = CustomVoiceConfig(),
+                testingCustomVoice = false,
+                customVoiceTestStatus = "Voz personalizada restablecida. Usando voz del teléfono.",
+                customVoiceTestSuccess = null,
+            )
+        }
+    }
+
+    fun testCustomVoiceConfig(config: CustomVoiceConfig) {
+        if (_uiState.value.testingCustomVoice) return
+        _uiState.update {
+            it.copy(
+                testingCustomVoice = true,
+                customVoiceTestStatus = "Generando muestra con ${config.provider.shortLabel}...",
+                customVoiceTestSuccess = null,
+            )
+        }
+        viewModelScope.launch {
+            val result = voice.synthesizeCustomSample(
+                config = config,
+                text = "Hola, soy JARVIS. Mi voz personalizada está conectada y lista.",
+            )
+            val file = result.getOrNull()
+            if (file != null) {
+                voice.playAudioFile(file)
+                _uiState.update {
+                    it.copy(
+                        testingCustomVoice = false,
+                        customVoiceTestStatus = "Reproduciendo muestra desde ${config.provider.shortLabel}.",
+                        customVoiceTestSuccess = true,
+                    )
+                }
+            } else {
+                val err = result.exceptionOrNull()?.message ?: "No se pudo conectar con el servidor de voz."
+                _uiState.update {
+                    it.copy(
+                        testingCustomVoice = false,
+                        customVoiceTestStatus = err,
+                        customVoiceTestSuccess = false,
+                    )
+                }
+            }
         }
     }
 
@@ -1310,11 +1424,11 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(ttsEnabled = next) }
     }
 
-    fun sendChatMessage(rawPrompt: String) {
+    fun sendChatMessage(rawPrompt: String, keepVoiceOverlay: Boolean = false) {
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty() || _uiState.value.chatBusy) return
 
-        // Direct handoff command typed in chat (works instantaneously without calling the AI)
+        // Instant wake-check / greeting / chat-to-editor handling (zero latency, works offline too)
         val directCmd = VoiceCommandParser.parse(prompt)
         if (directCmd is VoiceCommand.SendLastChatToEditor) {
             val userMsg = ChatMessage(isJarvis = false, text = prompt)
@@ -1328,15 +1442,142 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { state ->
                 val updated = state.chatMessages + userMsg + jarvisConfirm
                 repository.saveChatHistory(updated)
-                state.copy(chatMessages = updated, chatStatus = "TRANSFERIDO AL EDITOR")
+                state.copy(
+                    chatMessages = updated,
+                    chatStatus = "TRANSFERIDO AL EDITOR",
+                    voiceLastReply = if (keepVoiceOverlay) resultText else state.voiceLastReply,
+                )
             }
             if (_uiState.value.ttsEnabled) voice.speak(resultText)
+            return
+        }
+        if (directCmd is VoiceCommand.Greeting && !keepVoiceOverlay) {
+            val userMsg = ChatMessage(isJarvis = false, text = prompt)
+            val jarvisConfirm = ChatMessage(isJarvis = true, text = directCmd.reply)
+            _uiState.update { state ->
+                val updated = state.chatMessages + userMsg + jarvisConfirm
+                repository.saveChatHistory(updated)
+                state.copy(
+                    chatMessages = updated,
+                    chatStatus = "JARVIS 4.0 · EN LÍNEA",
+                )
+            }
+            if (_uiState.value.ttsEnabled) voice.speak(directCmd.reply)
+            return
+        }
+        if (directCmd is VoiceCommand.CheckWeather || directCmd is VoiceCommand.ResearchInternet) {
+            val userMsg = ChatMessage(isJarvis = false, text = prompt)
+            _uiState.update { state ->
+                val updated = state.chatMessages + userMsg
+                repository.saveChatHistory(updated)
+                state.copy(
+                    chatMessages = updated,
+                    chatBusy = true,
+                    chatStatus = if (directCmd is VoiceCommand.CheckWeather) "CONSULTANDO CLIMA..." else "INVESTIGANDO EN INTERNET...",
+                )
+            }
+            chatJob?.cancel()
+            chatJob = viewModelScope.launch {
+                val res = when (directCmd) {
+                    is VoiceCommand.CheckWeather -> internetClient.fetchWeather(directCmd.city, directCmd.tomorrow)
+                    is VoiceCommand.ResearchInternet -> internetClient.researchTopic(directCmd.query)
+                    else -> Result.failure(IllegalStateException("Consulta no soportada."))
+                }
+                val answer = res.fold(
+                    onSuccess = { lookup ->
+                        if (lookup.sourceName.isNotBlank() && !lookup.sourceUrl.isNullOrBlank()) {
+                            "${lookup.summary}\n\nFuente: ${lookup.sourceName} (${lookup.sourceUrl})"
+                        } else {
+                            lookup.summary
+                        }
+                    },
+                    onFailure = { it.message ?: "No pude consultar esa información en este momento." },
+                )
+                val spoken = res.fold(
+                    onSuccess = { it.summary },
+                    onFailure = { it.message ?: "No pude consultar esa información en este momento." },
+                )
+                val jarvisReply = ChatMessage(isJarvis = true, text = answer)
+                _uiState.update { state ->
+                    val updated = state.chatMessages + jarvisReply
+                    repository.saveChatHistory(updated)
+                    state.copy(
+                        chatMessages = updated,
+                        chatBusy = false,
+                        chatStatus = if (directCmd is VoiceCommand.CheckWeather) "CLIMA EN VIVO" else "INVESTIGACIÓN LISTA",
+                        voiceLastReply = if (keepVoiceOverlay) spoken else state.voiceLastReply,
+                    )
+                }
+                if (_uiState.value.ttsEnabled) voice.speak(spoken)
+            }
+            return
+        }
+        if (!keepVoiceOverlay && (
+                directCmd is VoiceCommand.ReadMessages ||
+                    directCmd is VoiceCommand.ReplyMessage ||
+                    directCmd is VoiceCommand.ShowAlarms ||
+                    directCmd is VoiceCommand.DismissAlarm ||
+                    directCmd is VoiceCommand.SetAlarm ||
+                    directCmd is VoiceCommand.SetTimer
+                )
+        ) {
+            val ctx = getApplication<Application>()
+            val reply = when (directCmd) {
+                is VoiceCommand.ReadMessages -> {
+                    if (!IncomingMessageHub.isPermissionGranted(ctx)) {
+                        "Para leer y contestar tus mensajes, activa el acceso a notificaciones en la consola de voz."
+                    } else {
+                        IncomingMessageHub.buildUnreadSummary()
+                    }
+                }
+                is VoiceCommand.ReplyMessage -> {
+                    if (!IncomingMessageHub.isPermissionGranted(ctx)) {
+                        "Primero activa el acceso a notificaciones para que pueda contestar tus mensajes."
+                    } else {
+                        val target = IncomingMessageHub.findTarget(directCmd.senderQuery)
+                        if (target == null) {
+                            "No encontré ningún mensaje reciente para contestar."
+                        } else {
+                            IncomingMessageHub.replyTo(ctx, target, directCmd.replyText)
+                                .getOrElse { it.message ?: "No pude enviar la respuesta." }
+                        }
+                    }
+                }
+                is VoiceCommand.ShowAlarms -> PhoneAssistantExecutor.showAlarms(ctx)
+                is VoiceCommand.DismissAlarm -> PhoneAssistantExecutor.dismissAlarm(ctx, directCmd.label)
+                is VoiceCommand.SetAlarm -> PhoneAssistantExecutor.setAlarm(ctx, directCmd.hour, directCmd.minute, directCmd.label)
+                is VoiceCommand.SetTimer -> PhoneAssistantExecutor.setTimer(ctx, directCmd.seconds, directCmd.label)
+                else -> ""
+            }
+            val userMsg = ChatMessage(isJarvis = false, text = prompt)
+            val jarvisConfirm = ChatMessage(isJarvis = true, text = reply)
+            _uiState.update { state ->
+                val updated = state.chatMessages + userMsg + jarvisConfirm
+                repository.saveChatHistory(updated)
+                state.copy(
+                    chatMessages = updated,
+                    chatStatus = "ASISTENTE ACTIVO",
+                )
+            }
+            if (_uiState.value.ttsEnabled) voice.speak(reply)
             return
         }
 
         val aiConfig = _uiState.value.secondaryConfig
         if (!aiConfig.isConfigured) {
-            showMessage("Configurá tu clave gratis de Groq o Gemini para usar el chat.")
+            val msg = "Configurá tu clave gratis de Groq o Gemini para conversar con la IA."
+            if (keepVoiceOverlay) {
+                _uiState.update {
+                    it.copy(
+                        voiceLastCommand = "FALTA CLAVE IA",
+                        voiceLastReply = msg,
+                        snackbarMessage = msg,
+                    )
+                }
+                if (_uiState.value.ttsEnabled) voice.speak(msg)
+            } else {
+                showMessage(msg)
+            }
             openAiEngineDialog()
             return
         }
@@ -1368,6 +1609,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 chatMessages = it.chatMessages + userMsg + placeholder,
                 chatBusy = true,
                 chatStatus = "RAZONANDO VÍA ${aiConfig.provider.shortLabel.uppercase()}...",
+                voiceLastCommand = if (keepVoiceOverlay) "PENSANDO..." else it.voiceLastCommand,
+                voiceLastReply = if (keepVoiceOverlay) "Consultando a ${aiConfig.provider.shortLabel}..." else it.voiceLastReply,
             )
         }
 
@@ -1436,18 +1679,27 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         } else {
                             "ACTIVO · ${aiConfig.provider.shortLabel.uppercase()}"
                         },
+                        voiceLastCommand = if (keepVoiceOverlay) {
+                            if (transferBadge != null) "ENVIADO · $transferBadge" else "JARVIS · ${aiConfig.provider.shortLabel.uppercase()}"
+                        } else state.voiceLastCommand,
+                        voiceLastReply = if (keepVoiceOverlay) finalReply else state.voiceLastReply,
                         snackbarMessage = transferNotice ?: state.snackbarMessage,
                     )
                 }
+                val shouldContinueVoice = keepVoiceOverlay &&
+                    _uiState.value.alexaModeEnabled &&
+                    _uiState.value.voiceOverlayVisible
                 if (_uiState.value.ttsEnabled) {
                     val spokenText = if (transferNotice != null) {
                         "$transferNotice. $finalReply"
                     } else finalReply
                     voice.speak(spokenText) {
-                        if (_uiState.value.alexaModeEnabled && _uiState.value.voiceOverlayVisible) {
+                        if (shouldContinueVoice && _uiState.value.voiceOverlayVisible && _uiState.value.alexaModeEnabled) {
                             startVoiceListening()
                         }
                     }
+                } else if (shouldContinueVoice) {
+                    startVoiceListening()
                 }
             } catch (e: CancellationException) {
                 _uiState.update { state ->
@@ -1470,7 +1722,12 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         chatMessages = updated,
                         chatBusy = false,
                         chatStatus = "ERROR DE CONEXIÓN",
+                        voiceLastCommand = if (keepVoiceOverlay) "ERROR DE CONEXIÓN" else state.voiceLastCommand,
+                        voiceLastReply = if (keepVoiceOverlay) errMsg else state.voiceLastReply,
                     )
+                }
+                if (keepVoiceOverlay && _uiState.value.ttsEnabled) {
+                    voice.speak(errMsg)
                 }
             }
         }
@@ -1675,8 +1932,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 voicePartialText = "",
                 voiceOverlayVisible = fromGlobalHud || it.voiceOverlayVisible,
                 voiceLastCommand = null,
+                voiceNeedsLangPackHelp = false,
                 showVoiceHelp = false,
-                chatStatus = "ESCUCHANDO ORDEN...",
+                chatStatus = "ESCUCHANDO...",
             )
         }
         voice.startListening(
@@ -1699,18 +1957,56 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 handleVoiceCommand(spoken)
             },
-            onError = { err ->
-                _uiState.update {
-                    it.copy(
+            onError = { err, needsHelp, isQuietTimeout ->
+                _uiState.update { state ->
+                    val suppressSnackbar = needsHelp || (isQuietTimeout && state.alexaModeEnabled)
+                    state.copy(
                         isListening = false,
                         voiceRms = 0f,
-                        voiceLastCommand = err,
-                        chatStatus = "VOZ DETENIDA",
-                        snackbarMessage = err,
+                        voiceLastCommand = when {
+                            needsHelp -> "VOZ DEL SISTEMA LISTA"
+                            isQuietTimeout && state.alexaModeEnabled -> "MODO ALEXA · EN ESPERA"
+                            else -> "VOZ EN ESPERA"
+                        },
+                        voiceLastReply = err,
+                        voiceNeedsLangPackHelp = needsHelp,
+                        chatStatus = if (isQuietTimeout || needsHelp) "ESPERANDO VOZ" else "VOZ DETENIDA",
+                        snackbarMessage = if (suppressSnackbar) null else err,
                     )
                 }
             },
         )
+    }
+
+    fun buildSystemSpeechIntent(): android.content.Intent = voice.buildSystemSpeechIntent()
+
+    fun handleSystemSpeechResult(spokenText: String) {
+        val clean = spokenText.trim()
+        if (clean.isBlank()) return
+        _uiState.update {
+            it.copy(
+                isListening = false,
+                voiceRms = 0f,
+                voiceOverlayVisible = true,
+                voicePartialText = clean,
+                voiceNeedsLangPackHelp = false,
+                showVoiceHelp = false,
+            )
+        }
+        handleVoiceCommand(clean)
+    }
+
+    fun openVoiceLanguageSettings() {
+        voice.openVoiceSettings()
+    }
+
+    fun openNotificationAccessSettings() {
+        val ctx = getApplication<Application>()
+        if (!IncomingMessageHub.openAccessSettings(ctx)) {
+            showMessage("No se pudo abrir la configuración de notificaciones del teléfono.")
+        } else {
+            _uiState.update { it.copy(voiceNeedsNotificationHelp = false) }
+        }
     }
 
     fun executeQuickVoiceCommand(phrase: String) {
@@ -1719,6 +2015,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 voiceOverlayVisible = true,
                 voicePartialText = phrase,
                 showVoiceHelp = false,
+                voiceNeedsLangPackHelp = false,
+                voiceNeedsNotificationHelp = false,
             )
         }
         handleVoiceCommand(phrase)
@@ -1734,6 +2032,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 voiceOverlayVisible = false,
                 voicePartialText = "",
                 voiceLastCommand = null,
+                voiceLastReply = null,
+                voiceNeedsLangPackHelp = false,
+                voiceNeedsNotificationHelp = false,
                 voiceRms = 0f,
                 showVoiceHelp = false,
             )
@@ -1744,13 +2045,19 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val next = !_uiState.value.alexaModeEnabled
         _uiState.update { it.copy(alexaModeEnabled = next) }
         if (next) {
-            confirmVoiceAction("MODO ALEXA ACTIVO", "Modo Alexa activado. Te escucho después de cada respuesta.", keepOpen = true, autoListenNext = true)
+            confirmVoiceAction(
+                badge = "MODO ALEXA ACTIVO",
+                spokenReply = "Modo Alexa activado. Te escucho después de cada respuesta.",
+                keepOpen = true,
+                autoListenNext = true,
+            )
         } else {
             voice.stopAll()
             _uiState.update {
                 it.copy(
                     isListening = false,
                     voiceLastCommand = "MODO ALEXA DESACTIVADO",
+                    voiceLastReply = "Modo manos libres desactivado.",
                     snackbarMessage = "Modo Alexa desactivado.",
                 )
             }
@@ -1762,19 +2069,21 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         spokenReply: String,
         keepOpen: Boolean = false,
         autoListenNext: Boolean = false,
+        allowAlexaContinue: Boolean = true,
     ) {
         _uiState.update {
             it.copy(
                 voiceLastCommand = badge,
+                voiceLastReply = spokenReply,
                 voiceOverlayVisible = keepOpen || it.voiceOverlayVisible,
                 chatStatus = badge.uppercase(),
                 snackbarMessage = spokenReply,
             )
         }
-        val shouldContinue = (autoListenNext || _uiState.value.alexaModeEnabled) && !keepOpen
-        val callback: (() -> Unit)? = if (shouldContinue || (autoListenNext && _uiState.value.alexaModeEnabled)) {
+        val shouldContinue = allowAlexaContinue && (autoListenNext || _uiState.value.alexaModeEnabled)
+        val callback: (() -> Unit)? = if (shouldContinue) {
             {
-                if (_uiState.value.alexaModeEnabled && _uiState.value.voiceOverlayVisible) {
+                if (_uiState.value.voiceOverlayVisible && (autoListenNext || _uiState.value.alexaModeEnabled)) {
                     startVoiceListening()
                 }
             }
@@ -1802,8 +2111,104 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             is VoiceCommand.SetAlarm -> {
                 confirmVoiceAction("ALARMA", PhoneAssistantExecutor.setAlarm(ctx, cmd.hour, cmd.minute, cmd.label))
             }
+            is VoiceCommand.ShowAlarms -> {
+                confirmVoiceAction("MIS ALARMAS", PhoneAssistantExecutor.showAlarms(ctx))
+            }
+            is VoiceCommand.DismissAlarm -> {
+                confirmVoiceAction("DESACTIVAR ALARMA", PhoneAssistantExecutor.dismissAlarm(ctx, cmd.label))
+            }
             is VoiceCommand.SetTimer -> {
                 confirmVoiceAction("TEMPORIZADOR", PhoneAssistantExecutor.setTimer(ctx, cmd.seconds, cmd.label))
+            }
+            is VoiceCommand.ReadMessages -> {
+                if (!IncomingMessageHub.isPermissionGranted(ctx)) {
+                    _uiState.update { it.copy(voiceNeedsNotificationHelp = true) }
+                    confirmVoiceAction(
+                        badge = "ACCESO A MENSAJES",
+                        spokenReply = "Activa el acceso a notificaciones para que pueda leer y contestar tus mensajes de WhatsApp, SMS o Telegram.",
+                        keepOpen = true,
+                        autoListenNext = false,
+                        allowAlexaContinue = false,
+                    )
+                } else {
+                    _uiState.update { it.copy(voiceNeedsNotificationHelp = false) }
+                    confirmVoiceAction("MENSAJES", IncomingMessageHub.buildUnreadSummary(), keepOpen = true)
+                }
+            }
+            is VoiceCommand.ReplyMessage -> {
+                if (!IncomingMessageHub.isPermissionGranted(ctx)) {
+                    _uiState.update { it.copy(voiceNeedsNotificationHelp = true) }
+                    confirmVoiceAction(
+                        badge = "ACCESO A MENSAJES",
+                        spokenReply = "Para contestar tus mensajes directamente, activa el acceso a notificaciones con el botón de abajo.",
+                        keepOpen = true,
+                        autoListenNext = false,
+                        allowAlexaContinue = false,
+                    )
+                } else {
+                    _uiState.update { it.copy(voiceNeedsNotificationHelp = false) }
+                    val target = IncomingMessageHub.findTarget(cmd.senderQuery)
+                    if (target == null) {
+                        val fallback = if (cmd.senderQuery.isNullOrBlank()) {
+                            "No tengo mensajes recientes pendientes para responder."
+                        } else {
+                            "No encontré un mensaje reciente de ${cmd.senderQuery}. Te abro el selector para compartirlo."
+                        }
+                        if (!cmd.senderQuery.isNullOrBlank()) {
+                            PhoneAssistantExecutor.shareQuickMessage(ctx, cmd.replyText)
+                        }
+                        confirmVoiceAction("MENSAJES", fallback, keepOpen = true)
+                    } else {
+                        val msg = IncomingMessageHub.replyTo(ctx, target, cmd.replyText)
+                            .getOrElse { it.message ?: "No pude enviar la respuesta directa." }
+                        confirmVoiceAction("RESPUESTA ENVIADA", msg, keepOpen = true)
+                    }
+                }
+            }
+            is VoiceCommand.CheckWeather -> {
+                _uiState.update {
+                    it.copy(
+                        voiceOverlayVisible = true,
+                        voiceLastCommand = "CONSULTANDO CLIMA...",
+                        voiceLastReply = "Revisando el pronóstico en vivo...",
+                        voiceNeedsNotificationHelp = false,
+                        chatStatus = "CONSULTANDO CLIMA...",
+                    )
+                }
+                chatJob?.cancel()
+                chatJob = viewModelScope.launch {
+                    val result = internetClient.fetchWeather(cmd.city, cmd.tomorrow)
+                    val badge = if (result.isSuccess) "CLIMA EN VIVO" else "CLIMA"
+                    val spoken = result.fold(
+                        onSuccess = { it.summary },
+                        onFailure = { it.message ?: "No pude obtener el clima ahora mismo." },
+                    )
+                    confirmVoiceAction(badge, spoken, keepOpen = true)
+                }
+            }
+            is VoiceCommand.ResearchInternet -> {
+                _uiState.update {
+                    it.copy(
+                        voiceOverlayVisible = true,
+                        voiceLastCommand = "INVESTIGANDO...",
+                        voiceLastReply = "Consultando internet sobre ${cmd.query}...",
+                        voiceNeedsNotificationHelp = false,
+                        chatStatus = "INVESTIGANDO EN INTERNET...",
+                    )
+                }
+                chatJob?.cancel()
+                chatJob = viewModelScope.launch {
+                    val result = internetClient.researchTopic(cmd.query)
+                    val spoken = result.fold(
+                        onSuccess = { it.summary },
+                        onFailure = { err ->
+                            PhoneAssistantExecutor.searchWeb(ctx, cmd.query)
+                            err.message ?: "Abrí una búsqueda en Google para ${cmd.query}."
+                        },
+                    )
+                    val badge = if (result.isSuccess) result.getOrNull()?.title?.uppercase()?.take(24) ?: "INTERNET" else "BÚSQUEDA WEB"
+                    confirmVoiceAction(badge, spoken, keepOpen = true)
+                }
             }
             is VoiceCommand.SearchWeb -> {
                 confirmVoiceAction("BÚSQUEDA WEB", PhoneAssistantExecutor.searchWeb(ctx, cmd.query))
@@ -2069,15 +2474,38 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 confirmVoiceAction("ENVIADO AL EDITOR", msg)
             }
-            is VoiceCommand.AskJarvis -> {
-                _uiState.update {
-                    it.copy(
-                        activeTab = AppTab.JARVIS,
-                        voiceOverlayVisible = false,
-                        voiceLastCommand = null,
+            is VoiceCommand.Greeting -> {
+                if (cmd.isFarewell) {
+                    _uiState.update { it.copy(alexaModeEnabled = false) }
+                    confirmVoiceAction(
+                        badge = "EN ESPERA",
+                        spokenReply = cmd.reply,
+                        keepOpen = true,
+                        autoListenNext = false,
+                        allowAlexaContinue = false,
+                    )
+                } else {
+                    // Auto-activate hands-free conversation so user can speak naturally right after greeting/wake check
+                    _uiState.update { it.copy(alexaModeEnabled = true) }
+                    confirmVoiceAction(
+                        badge = "JARVIS · EN LÍNEA",
+                        spokenReply = cmd.reply,
+                        keepOpen = true,
+                        autoListenNext = true,
                     )
                 }
-                sendChatMessage(cmd.prompt)
+            }
+            is VoiceCommand.AskJarvis -> {
+                // Stay right inside the floating Voice HUD and converse naturally like Alexa / any AI
+                _uiState.update {
+                    it.copy(
+                        voiceOverlayVisible = true,
+                        voicePartialText = cmd.prompt,
+                        voiceLastCommand = "PENSANDO...",
+                        showVoiceHelp = false,
+                    )
+                }
+                sendChatMessage(cmd.prompt, keepVoiceOverlay = true)
             }
         }
     }

@@ -182,6 +182,10 @@ fun StudioScreen(
                     onStartAutonomous = onStartAutonomous,
                     onStopPipeline = onStopPipeline,
                     onOpenAiSettings = onOpenAiSettings,
+                    onOpenChapter = { idx ->
+                        onSelectChapter(idx)
+                        onSelectStep(StudioStep.DRAFT)
+                    },
                 )
                 StudioStep.DRAFT -> StudioDraftTab(
                     manual = state.activeManual,

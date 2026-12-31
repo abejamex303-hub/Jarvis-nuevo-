@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.core.LayoutPreset
 import com.example.ui.theme.ApprovedLime
 import com.example.ui.theme.ApprovedLimeContainer
@@ -47,16 +48,23 @@ import com.example.ui.theme.ArmorDisabledBorder
 import com.example.ui.theme.ArmorDisabledBottom
 import com.example.ui.theme.ArmorDisabledInk
 import com.example.ui.theme.ArmorDisabledTop
+import com.example.ui.theme.EditorPaperAccent
+import com.example.ui.theme.EditorPaperAlert
+import com.example.ui.theme.EditorPaperInk
+import com.example.ui.theme.EditorPaperTipBg
+import com.example.ui.theme.EditorPaperWarnBg
 import com.example.ui.theme.EditorialGold
 import com.example.ui.theme.EditorialGoldBright
 import com.example.ui.theme.EditorialGoldDeep
 import com.example.ui.theme.EditorialGoldOn
+import com.example.ui.theme.EditorialSerifFamily
 import com.example.ui.theme.GlassBottomFade
 import com.example.ui.theme.GlassTopHighlight
 import com.example.ui.theme.GlowCrimson
 import com.example.ui.theme.GlowCyan
 import com.example.ui.theme.GlowViolet
 import com.example.ui.theme.ObsidianCanvas
+import com.example.ui.theme.OverlordCrimson
 import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.ResearchCyanContainer
 import com.example.ui.theme.SurfaceCard
@@ -170,7 +178,7 @@ fun AmbientEditorialBackdrop(
 fun CyberWarlordCrest(
     modifier: Modifier = Modifier,
     accentColor: Color = EditorialGold,
-    eyeColor: Color = Color(0xFFFF2F5E),
+    eyeColor: Color = OverlordCrimson,
 ) {
     androidx.compose.foundation.Canvas(modifier = modifier) {
         val w = size.width
@@ -508,12 +516,31 @@ fun PresetCoverThumbnail(preset: LayoutPreset, pageEstimate: Int) {
 @Composable
 fun FormattedManualPreview(
     text: String,
+    paperMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val numberedRegex = Regex("^(\\d+[.)])\\s+(.+)$")
+    val inkColor = if (paperMode) EditorPaperInk else MaterialTheme.colorScheme.onSurface
+    val headingColor = if (paperMode) EditorPaperAccent else EditorialGoldBright
+    val accentBar = if (paperMode) EditorPaperAccent else EditorialGold
+    val tipAccent = if (paperMode) EditorPaperAccent else ResearchCyan
+    val tipBg = if (paperMode) EditorPaperTipBg else ResearchCyanContainer
+    val warnAccent = if (paperMode) EditorPaperAlert else VerifyAmber
+    val warnBg = if (paperMode) EditorPaperWarnBg else VerifyAmberContainer
+    val calloutShape = if (paperMode) {
+        RoundedCornerShape(8.dp)
+    } else {
+        CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp)
+    }
+    val proseStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontFamily = EditorialSerifFamily,
+        fontSize = 15.5.sp,
+        lineHeight = 25.sp,
+    )
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         text.lines().forEach { raw ->
             val line = raw.trim()
@@ -528,14 +555,18 @@ fun FormattedManualPreview(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(4.dp)
-                                .height(16.dp)
-                                .background(EditorialGold),
+                                .width(3.dp)
+                                .height(18.dp)
+                                .background(accentBar),
                         )
                         Text(
                             text = clean.trimStart('#').trim(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = EditorialGoldBright,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = EditorialSerifFamily,
+                                fontSize = 17.5.sp,
+                                lineHeight = 24.sp,
+                            ),
+                            color = headingColor,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -548,9 +579,9 @@ fun FormattedManualPreview(
                         upper.startsWith("PRECAUCIÓN:")
                     val content = if (body.contains(":")) body.substringAfter(":").trim() else body
                     Surface(
-                        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
-                        color = if (isWarning) VerifyAmberContainer else ResearchCyanContainer,
-                        border = BorderStroke(1.dp, (if (isWarning) VerifyAmber else ResearchCyan).copy(alpha = 0.65f)),
+                        shape = calloutShape,
+                        color = if (isWarning) warnBg else tipBg,
+                        border = BorderStroke(1.dp, (if (isWarning) warnAccent else tipAccent).copy(alpha = if (paperMode) 0.35f else 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -561,19 +592,20 @@ fun FormattedManualPreview(
                             Icon(
                                 imageVector = if (isWarning) Icons.Outlined.WarningAmber else Icons.Outlined.Lightbulb,
                                 contentDescription = null,
-                                tint = if (isWarning) VerifyAmber else ResearchCyan,
+                                tint = if (isWarning) warnAccent else tipAccent,
                                 modifier = Modifier.size(18.dp),
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
-                                    text = if (isWarning) "IMPORTANTE" else "CONSEJO PRÁCTICO",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isWarning) VerifyAmber else ResearchCyan,
+                                    text = if (isWarning) "Importante" else "Consejo práctico",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isWarning) warnAccent else tipAccent,
+                                    fontWeight = FontWeight.Bold,
                                 )
                                 Text(
                                     text = content,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = proseStyle,
+                                    color = inkColor,
                                 )
                             }
                         }
@@ -587,15 +619,15 @@ fun FormattedManualPreview(
                     ) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 8.dp)
+                                .padding(top = 10.dp)
                                 .size(6.dp)
-                                .clip(CutCornerShape(2.dp))
-                                .background(EditorialGold),
+                                .clip(if (paperMode) RoundedCornerShape(3.dp) else CutCornerShape(2.dp))
+                                .background(accentBar),
                         )
                         Text(
                             text = clean.substring(2).trim(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = proseStyle,
+                            color = inkColor,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -608,21 +640,22 @@ fun FormattedManualPreview(
                         verticalAlignment = Alignment.Top,
                     ) {
                         Surface(
-                            shape = CutCornerShape(3.dp),
-                            color = EditorialGold.copy(alpha = 0.16f),
-                            border = BorderStroke(0.6.dp, EditorialGold.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(4.dp),
+                            color = accentBar.copy(alpha = if (paperMode) 0.12f else 0.16f),
+                            border = BorderStroke(0.7.dp, accentBar.copy(alpha = 0.5f)),
                         ) {
                             Text(
                                 text = m.groupValues[1].trimEnd('.', ')'),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = EditorialGoldBright,
+                                color = headingColor,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                         Text(
                             text = m.groupValues[2].trim(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = proseStyle,
+                            color = inkColor,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -631,8 +664,8 @@ fun FormattedManualPreview(
                     val hasVerify = clean.contains("[VERIFICAR", ignoreCase = true)
                     Text(
                         text = clean,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasVerify) VerifyAmber else MaterialTheme.colorScheme.onSurface,
+                        style = proseStyle,
+                        color = if (hasVerify) warnAccent else inkColor,
                     )
                 }
             }

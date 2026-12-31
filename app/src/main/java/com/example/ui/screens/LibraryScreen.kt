@@ -52,6 +52,7 @@ import com.example.ui.components.SectionEyebrow
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.EditorialGold
 import com.example.ui.theme.GlassBottomFade
+import com.example.ui.theme.EditorialGoldBright
 import com.example.ui.theme.GlassTopHighlight
 import com.example.ui.theme.ObsidianCanvas
 import com.example.ui.theme.OverlordCrimson
@@ -59,10 +60,10 @@ import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.SurfaceCardSolid
 
 private val VaultPalettes = listOf(
-    Color(0xFF0A242B) to Color(0xFF00E6AE),
-    Color(0xFF0E1F2E) to Color(0xFF42C8FF),
-    Color(0xFF280D1B) to Color(0xFFFF2F5E),
-    Color(0xFF0C2621) to Color(0xFF6AFFDA),
+    Color(0xFF0F242B) to EditorialGold,
+    Color(0xFF10202C) to ResearchCyan,
+    Color(0xFF26141C) to OverlordCrimson,
+    Color(0xFF102622) to EditorialGoldBright,
 )
 
 @Composable

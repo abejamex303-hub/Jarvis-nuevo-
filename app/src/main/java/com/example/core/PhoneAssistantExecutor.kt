@@ -62,6 +62,38 @@ object PhoneAssistantExecutor {
         }
     }
 
+    fun showAlarms(context: Context): String {
+        val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching {
+            context.startActivity(intent)
+            "Abriendo tus alarmas en el reloj."
+        }.getOrElse {
+            "No encontré una app de reloj compatible para mostrar las alarmas."
+        }
+    }
+
+    fun dismissAlarm(context: Context, label: String = ""): String {
+        val intent = Intent(AlarmClock.ACTION_DISMISS_ALARM).apply {
+            if (label.isNotBlank()) {
+                putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_LABEL)
+                putExtra(AlarmClock.EXTRA_MESSAGE, label.trim())
+            } else {
+                putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT)
+            }
+            putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching {
+            context.startActivity(intent)
+            if (label.isNotBlank()) "Buscando la alarma $label para desactivarla."
+            else "Desactivando la próxima alarma en tu reloj."
+        }.getOrElse {
+            showAlarms(context)
+        }
+    }
+
     fun setTimer(context: Context, seconds: Int, label: String): String {
         val safeSec = seconds.coerceAtLeast(1)
         val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {

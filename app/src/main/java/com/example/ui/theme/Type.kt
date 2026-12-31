@@ -30,6 +30,22 @@ val MonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold),
 )
 
+// Editorial serif for long-form manual titles, chapters, and reading desk prose (Literata)
+val EditorialSerifFamily = FontFamily(
+    Font(R.font.literata, FontWeight.Normal),
+    Font(R.font.literata, FontWeight.Medium),
+    Font(R.font.literata, FontWeight.SemiBold),
+    Font(R.font.literata, FontWeight.Bold),
+)
+
+// High-legibility sans for forms, controls, and comfortable scanning (Atkinson Hyperlegible)
+val AccessibleUiFamily = FontFamily(
+    Font(R.font.atkinson_hyperlegible, FontWeight.Normal),
+    Font(R.font.atkinson_hyperlegible, FontWeight.Medium),
+    Font(R.font.atkinson_hyperlegible, FontWeight.Bold),
+)
+
+
 val Typography = Typography(
     displaySmall = TextStyle(
         fontFamily = DisplayFontFamily,

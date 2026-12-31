@@ -21,8 +21,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -110,7 +115,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // Sleek editorial masthead
             item {
@@ -233,8 +238,8 @@ fun HomeScreen(
                             ),
                     )
                     Column(
-                        modifier = Modifier.padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             text = "Tus ideas,\nhechas manual.",
@@ -242,7 +247,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Investigo fuentes reales en internet, redacto cada capítulo, te entrego el borrador para aprobarlo y lo maqueto en PDF profesional.",
+                            text = "Investigo fuentes reales, redacto cada capítulo y lo maqueto en PDF profesional listo para revisar.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -251,9 +256,9 @@ fun HomeScreen(
                             HeroChip("Índice Real", EditorialGold)
                             HeroChip("PDF Pro", OverlordCrimson)
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         GradientPrimaryButton(
-                            text = "CREAR MANUAL AUTÓNOMO",
+                            text = "Crear manual autónomo",
                             icon = AlienIcons.ReactorFilled,
                             onClick = { onCreateManual("") },
                             modifier = Modifier.testTag("create_manual_cta"),
@@ -262,53 +267,55 @@ fun HomeScreen(
                 }
             }
 
-            // Alien starship orbital telemetry strip
-            item {
-                val linkOk = primaryAvailable || engineUsesSecondary
-                val linkColor = if (linkOk) EditorialGold else OverlordCrimson
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TelemetryCell(
-                        label = "MANUALES",
-                        value = "${manuals.size}",
-                        accent = EditorialGold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TelemetryCell(
-                        label = "ARCHIVOS",
-                        value = "$libraryCount",
-                        accent = ResearchCyan,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TelemetryCell(
-                        label = "ENLACE",
-                        value = if (linkOk) "ESTABLE" else "PENDIENTE",
-                        accent = linkColor,
-                        modifier = Modifier.weight(1.25f),
-                    )
+            if (manuals.isEmpty()) {
+                // Alien starship orbital telemetry strip
+                item {
+                    val linkOk = primaryAvailable || engineUsesSecondary
+                    val linkColor = if (linkOk) EditorialGold else OverlordCrimson
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TelemetryCell(
+                            label = "MANUALES",
+                            value = "${manuals.size}",
+                            accent = EditorialGold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TelemetryCell(
+                            label = "ARCHIVOS",
+                            value = "$libraryCount",
+                            accent = ResearchCyan,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TelemetryCell(
+                            label = "ENLACE",
+                            value = if (linkOk) "ESTABLE" else "PENDIENTE",
+                            accent = linkColor,
+                            modifier = Modifier.weight(1.25f),
+                        )
+                    }
                 }
-            }
 
-            // Connected 4-stage visual pipeline timeline
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionEyebrow("FLUJO AUTÓNOMO", accent = ResearchCyan)
-                    EditorialCard(cornerRadius = 18.dp) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TimelineNode(AlienIcons.OrbitalScan, "Investiga", ResearchCyan, Modifier.weight(1f))
-                            TimelineConnector()
-                            TimelineNode(AlienIcons.GlyphStylus, "Redacta", EditorialGold, Modifier.weight(1f))
-                            TimelineConnector()
-                            TimelineNode(AlienIcons.SealCheck, "Apruebas", ApprovedLime, Modifier.weight(1f))
-                            TimelineConnector()
-                            TimelineNode(AlienIcons.HoloScroll, "Maqueta", OverlordCrimson, Modifier.weight(1f))
+                // Connected 4-stage visual pipeline timeline
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionEyebrow("FLUJO AUTÓNOMO", accent = ResearchCyan)
+                        EditorialCard(cornerRadius = 18.dp) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TimelineNode(AlienIcons.OrbitalScan, "Investiga", ResearchCyan, Modifier.weight(1f))
+                                TimelineConnector()
+                                TimelineNode(AlienIcons.GlyphStylus, "Redacta", EditorialGold, Modifier.weight(1f))
+                                TimelineConnector()
+                                TimelineNode(AlienIcons.SealCheck, "Apruebas", ApprovedLime, Modifier.weight(1f))
+                                TimelineConnector()
+                                TimelineNode(AlienIcons.HoloScroll, "Maqueta", OverlordCrimson, Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -441,6 +448,10 @@ fun HomeScreen(
                 }
             } else {
                 itemsIndexed(filteredManuals, key = { _, m -> m.id }) { _, manual ->
+                    var showMenu by remember(manual.id) { mutableStateOf(false) }
+                    val progress = if (manual.chapters.isNotEmpty()) {
+                        (manual.approvedChapters.toFloat() / manual.chapters.size).coerceIn(0f, 1f)
+                    } else 0f
                     EditorialCard(
                         cornerRadius = 20.dp,
                         modifier = Modifier
@@ -448,7 +459,7 @@ fun HomeScreen(
                             .testTag("manual_card_${manual.id}"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
@@ -458,7 +469,7 @@ fun HomeScreen(
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -484,6 +495,17 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (manual.chapters.isNotEmpty()) {
+                                    LinearProgressIndicator(
+                                        progress = { progress },
+                                        color = if (manual.isFullyApproved) ApprovedLime else EditorialGold,
+                                        trackColor = MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(CutCornerShape(2.dp)),
+                                    )
+                                }
                                 if (manual.totalVerifyFlags > 0) {
                                     Text(
                                         text = "${manual.totalVerifyFlags} dato(s) [VERIFICAR]",
@@ -496,35 +518,66 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.End,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    IconButton(onClick = { onDuplicateManual(manual) }) {
-                                        Icon(
-                                            imageVector = AlienIcons.Clone,
-                                            contentDescription = "Duplicar manual",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                    IconButton(onClick = { onDeleteManual(manual) }) {
-                                        Icon(
-                                            imageVector = AlienIcons.Purge,
-                                            contentDescription = "Eliminar manual",
-                                            tint = OverlordCrimson,
-                                            modifier = Modifier.size(19.dp),
-                                        )
-                                    }
                                     Surface(
                                         shape = CutCornerShape(6.dp),
                                         color = EditorialGold.copy(alpha = 0.16f),
                                         border = BorderStroke(0.8.dp, EditorialGold.copy(alpha = 0.6f)),
-                                        modifier = Modifier.clickable { onOpenManual(manual) },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { onOpenManual(manual) },
                                     ) {
                                         Text(
-                                            text = if (manual.isFullyApproved) "VER PDF" else "REVISAR",
+                                            text = if (manual.isFullyApproved) "Ver PDF" else "Revisar",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = EditorialGold,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                         )
+                                    }
+                                    Box {
+                                        IconButton(onClick = { showMenu = true }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.MoreVert,
+                                                contentDescription = "Más opciones del manual",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = showMenu,
+                                            onDismissRequest = { showMenu = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Duplicar manual") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = AlienIcons.Clone,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onDuplicateManual(manual)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Eliminar manual", color = OverlordCrimson) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = AlienIcons.Purge,
+                                                        contentDescription = null,
+                                                        tint = OverlordCrimson,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onDeleteManual(manual)
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -9,7 +9,13 @@ sealed interface VoiceCommand {
     data object TellDate : VoiceCommand
     data object TellBattery : VoiceCommand
     data class SetAlarm(val hour: Int, val minute: Int, val label: String) : VoiceCommand
+    data object ShowAlarms : VoiceCommand
+    data class DismissAlarm(val label: String = "") : VoiceCommand
     data class SetTimer(val seconds: Int, val label: String) : VoiceCommand
+    data object ReadMessages : VoiceCommand
+    data class ReplyMessage(val senderQuery: String?, val replyText: String) : VoiceCommand
+    data class CheckWeather(val city: String?, val tomorrow: Boolean = false) : VoiceCommand
+    data class ResearchInternet(val query: String) : VoiceCommand
     data class SearchWeb(val query: String) : VoiceCommand
     data class PlayMedia(val query: String) : VoiceCommand
     data class OpenMaps(val place: String) : VoiceCommand
@@ -45,7 +51,8 @@ sealed interface VoiceCommand {
     data object OpenAiSettings : VoiceCommand
     data class ToggleTts(val enabled: Boolean) : VoiceCommand
     data class ToggleAlexaMode(val enabled: Boolean) : VoiceCommand
-    data object ReadStatus : VoiceCommand
+    data class ReadStatus(val includeWakeGreeting: Boolean = false) : VoiceCommand
+    data class Greeting(val reply: String, val isFarewell: Boolean = false) : VoiceCommand
     data object ClearChat : VoiceCommand
     data object ShowHelp : VoiceCommand
     data class AskJarvis(val prompt: String) : VoiceCommand
@@ -59,11 +66,19 @@ data class VoiceCommandSample(
 
 object VoiceCommandParser {
     val quickSamples: List<VoiceCommandSample> = listOf(
+        // Conversational / Wake checks
+        VoiceCommandSample("CONVERSACIÓN", "¿Estás despierto?", "Despierta a JARVIS y queda escuchando tu orden"),
+        VoiceCommandSample("CONVERSACIÓN", "Hola JARVIS", "Saludo en vivo y conversación automática con IA"),
         // Phone assistant ("Alexa")
         VoiceCommandSample("TELÉFONO", "¿Qué hora es?", "Te dice la hora actual en voz alta"),
         VoiceCommandSample("TELÉFONO", "¿Cuánta batería tengo?", "Lee el porcentaje real y si está cargando"),
         VoiceCommandSample("TELÉFONO", "Pon una alarma a las 7:30", "Crea una alarma real en tu reloj"),
+        VoiceCommandSample("TELÉFONO", "Ver mis alarmas / apaga la alarma", "Abre o desactiva tus alarmas del reloj"),
         VoiceCommandSample("TELÉFONO", "Temporizador de 5 minutos", "Activa una cuenta regresiva real"),
+        VoiceCommandSample("TELÉFONO", "Lee mis mensajes", "Lee mensajes recientes de WhatsApp, SMS o Telegram"),
+        VoiceCommandSample("TELÉFONO", "Responde a Juan ya voy", "Contesta directo al mensaje recibido"),
+        VoiceCommandSample("INTERNET", "¿Cómo está el clima en Madrid?", "Consulta el clima en vivo y pronóstico"),
+        VoiceCommandSample("INTERNET", "Investiga sobre energía solar", "Busca un resumen real en internet en vivo"),
         VoiceCommandSample("TELÉFONO", "Reproduce rock en YouTube", "Abre música o YouTube con tu búsqueda"),
         VoiceCommandSample("TELÉFONO", "Busca en internet ...", "Lanza una búsqueda real en Google"),
         VoiceCommandSample("TELÉFONO", "Llévame a ...", "Abre Google Maps con indicaciones"),
@@ -121,6 +136,9 @@ object VoiceCommandParser {
             return VoiceCommand.StopAll
         }
 
+        // 1b. Natural wake-checks, greetings, gratitude, and farewells (automatic conversational mode)
+        parseGreetingOrWake(cmd, norm)?.let { return it }
+
         // 2. Alexa continuous hands-free mode
         if (cmd.contains("desactivar modo alexa") || cmd.contains("apagar modo alexa") ||
             cmd.contains("salir de modo alexa") || cmd.contains("quitar modo alexa")
@@ -155,11 +173,27 @@ object VoiceCommandParser {
             return VoiceCommand.TellBattery
         }
 
-        // 5. Alarm parser ("pon una alarma a las 7 y media", "alarma 8:15", "despiértame a las 6")
+        // 5. Alarm parser ("pon una alarma a las 7 y media", "ver alarmas", "apaga la alarma")
         if (cmd.contains("alarma") || cmd.contains("despiertame")) {
+            if (cmd.contains("apaga") || cmd.contains("desactiva") || cmd.contains("elimina") ||
+                cmd.contains("quita") || cmd.contains("borra") || cmd.contains("cancela")
+            ) {
+                val label = Regex("(?i)alarma(?:\\s+de)?\\s+(.+)$")
+                    .find(strippedOriginal)?.groupValues?.get(1)?.trim()
+                    .orEmpty()
+                    .replace(Regex("(?i)^(la|las|el)\\s+"), "")
+                return VoiceCommand.DismissAlarm(label)
+            }
+            if (cmd.contains("ver ") || cmd.contains("mostrar") || cmd.contains("muestra") ||
+                cmd.contains("abre ") || cmd.contains("abrir ") || cmd.contains("mis alarmas") ||
+                cmd.contains("que alarmas") || cmd.contains("tengo alarma") || cmd == "alarmas"
+            ) {
+                return VoiceCommand.ShowAlarms
+            }
             parseAlarmTime(cmd)?.let { (h, m) ->
                 return VoiceCommand.SetAlarm(h, m, "Alarma JARVIS")
             }
+            return VoiceCommand.ShowAlarms
         }
 
         // 6. Timer parser ("temporizador de 5 minutos", "cuenta atras de 30 segundos", "cronometro 1 hora")
@@ -168,6 +202,45 @@ object VoiceCommandParser {
         ) {
             parseTimerSeconds(cmd)?.let { secs ->
                 return VoiceCommand.SetTimer(secs, "Temporizador JARVIS")
+            }
+        }
+
+        // 6b. Weather live lookup ("¿cómo está el clima en Monterrey?", "¿va a llover mañana?")
+        if (cmd.contains("clima") || cmd.contains("tiempo hace") || cmd.contains("temperatura en") ||
+            cmd.contains("va a llover") || cmd.contains("pronostico")
+        ) {
+            val tomorrow = cmd.contains("manana")
+            val cityMatch = Regex("(?i)(?:en|para|de)\\s+([a-záéíóúñ\\s]{2,40}?)(?:\\s+(?:hoy|mañana|manana|ahora|por favor))?[?.,!]*$")
+                .find(strippedOriginal)
+            val rawCity = cityMatch?.groupValues?.get(1)?.trim()
+                ?.takeIf { c ->
+                    val nc = normalize(c)
+                    nc.isNotBlank() && nc !in setOf("el clima", "hoy", "manana", "ahora", "internet", "mi ciudad", "casa")
+                }
+            return VoiceCommand.CheckWeather(city = rawCity, tomorrow = tomorrow)
+        }
+
+        // 6c. Read & reply to incoming notifications/messages (WhatsApp, SMS, Telegram)
+        if (cmd.contains("tengo mensajes") || cmd.contains("lee mis mensajes") ||
+            cmd.contains("leer mensajes") || cmd.contains("que mensajes") ||
+            cmd.contains("mis mensajes") || cmd.contains("mensajes nuevos") ||
+            cmd.contains("revisa mis mensajes") || cmd.contains("mensajes sin leer")
+        ) {
+            return VoiceCommand.ReadMessages
+        }
+        val replyToRegex = Regex("(?i)^(?:responde(?:le)?|contesta(?:le)?|dile)\\s+a\\s+([^,:]+?)(?:\\s+(?:que\\s+diga|diciendo|que)|[,:])\\s+(.+)$")
+        replyToRegex.find(strippedOriginal)?.let { m ->
+            val sender = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            if (sender.isNotBlank() && body.isNotBlank()) {
+                return VoiceCommand.ReplyMessage(senderQuery = sender, replyText = body)
+            }
+        }
+        val quickReplyRegex = Regex("(?i)^(?:responde(?:le)?|contesta(?:le)?)(?:\\s+(?:el\\s+mensaje|al\\s+mensaje))?(?:\\s+(?:que\\s+diga|diciendo|que))?[:,\\s]+(.+)$")
+        quickReplyRegex.find(strippedOriginal)?.let { m ->
+            val body = m.groupValues[1].trim()
+            if (body.isNotBlank() && !cmd.startsWith("responde a ")) {
+                return VoiceCommand.ReplyMessage(senderQuery = null, replyText = body)
             }
         }
 
@@ -210,15 +283,18 @@ object VoiceCommandParser {
             }
         }
 
-        // 11. Web search
-        val webRegex = Regex("(?i)^(?:busca|buscar|googlea|investiga en google)\\s+(?:en\\s+(?:internet|google|la web)\\s+)?(.+)$")
-        if (cmd.startsWith("busca en internet") || cmd.startsWith("buscar en internet") ||
-            cmd.startsWith("busca en google") || cmd.startsWith("googlea") ||
-            cmd.startsWith("busca en la web")
-        ) {
-            webRegex.find(strippedOriginal)?.let { m ->
-                val q = m.groupValues[1].trim()
-                if (q.isNotBlank()) return VoiceCommand.SearchWeb(q)
+        // 11. Live internet research vs opening Google browser
+        val openGoogleRegex = Regex("(?i)^(?:googlea|busca\\s+en\\s+google|abrir\\s+google\\s+para)\\s+(.+)$")
+        openGoogleRegex.find(strippedOriginal)?.let { m ->
+            val q = m.groupValues[1].trim()
+            if (q.isNotBlank()) return VoiceCommand.SearchWeb(q)
+        }
+        val researchRegex = Regex("(?i)^(?:investiga|investigar|averigua|consulta|busca\\s+en\\s+(?:internet|la\\s+web)|busca\\s+informaci[oó]n|qu[eé]\\s+es|qui[eé]n\\s+(?:es|fue))\\s+(?:sobre\\s+|acerca\\s+de\\s+|de\\s+|en\\s+internet\\s+)?(.+)$")
+        researchRegex.find(strippedOriginal)?.let { m ->
+            val q = m.groupValues[1].trim().trimEnd('?', '.', '!')
+            val isManualCtx = cmd.contains("capitulo") || cmd.contains("manual")
+            if (q.length >= 2 && !isManualCtx) {
+                return VoiceCommand.ResearchInternet(q)
             }
         }
 
@@ -230,7 +306,7 @@ object VoiceCommandParser {
             cmd.contains("diagnostico") || cmd.contains("status") ||
             cmd.contains("como estamos") || cmd == "estado" || cmd == "informe"
         ) {
-            return VoiceCommand.ReadStatus
+            return VoiceCommand.ReadStatus()
         }
         if (cmd.contains("comandos") || cmd.contains("ordenes") ||
             cmd.contains("ayuda de voz") || cmd.contains("que puedes hacer") || cmd == "ayuda"
@@ -377,6 +453,107 @@ object VoiceCommandParser {
 
         // Default: send open question straight to JARVIS AI
         return VoiceCommand.AskJarvis(strippedOriginal)
+    }
+
+    private fun parseGreetingOrWake(cmd: String, fullNorm: String): VoiceCommand.Greeting? {
+        val wakeReplies = listOf(
+            "Siempre despierto y en línea, señor. ¿Qué necesita hoy?",
+            "Sistemas activos al cien por ciento. Aquí estoy, ¿conversamos o trabajamos en su manual?",
+            "En línea y a sus órdenes. Dime qué hacemos.",
+            "Nunca me apago. Te escucho, ¿en qué puedo ayudarte?",
+        )
+        val greetingReplies = listOf(
+            "¡Hola! Qué gusto escucharte. Puedes pedirme lo que necesites o simplemente charlar conmigo.",
+            "Hola, estoy en línea y listo. ¿Hablamos de algún tema, usamos tu teléfono o editamos tu manual?",
+            "A la orden. Cuéntame, ¿cómo te puedo ayudar hoy?",
+        )
+        val morningReplies = listOf(
+            "Buenos días. Sistemas listos y café virtual servido. ¿Qué planes tienes hoy?",
+            "Muy buenos días. Estoy a tus órdenes para conversar o avanzar en tu manual.",
+        )
+        val afternoonReplies = listOf(
+            "Buenas tardes. Aquí estoy en línea. ¿En qué te ayudo?",
+        )
+        val nightReplies = listOf(
+            "Buenas noches. Sigo despierto y listo. ¿Necesitas ayuda o solo quieres platicar?",
+        )
+        val howAreYouReplies = listOf(
+            "Funcionando al máximo y listo para ti. ¿Cómo vas tú? ¿De qué quieres hablar hoy?",
+            "Todos mis núcleos están en verde. Muy bien, gracias por preguntar. ¿Qué traes en mente?",
+        )
+        val thanksReplies = listOf(
+            "Para eso estoy. ¿Necesitas algo más?",
+            "Con mucho gusto, a la orden siempre.",
+            "De nada. Sigo aquí por si ocupas otra cosa.",
+        )
+        val farewellReplies = listOf(
+            "Hasta luego. Aquí estaré cuando me necesites.",
+            "Entendido, quedo en espera. Que tengas un excelente día.",
+        )
+
+        val pick: (List<String>) -> String = { list ->
+            val idx = ((System.currentTimeMillis() / 1000L) % list.size).toInt().coerceIn(0, list.lastIndex)
+            list[idx]
+        }
+
+        // Exact bare wake word ("jarvis", "oye jarvis", "hey jarvis", "alexa")
+        if (fullNorm in setOf("jarvis", "oye jarvis", "hey jarvis", "ok jarvis", "hola jarvis", "alexa", "oye alexa", "hola alexa", "despierta jarvis", "computadora")) {
+            return VoiceCommand.Greeting(
+                reply = if (fullNorm.startsWith("hola")) pick(greetingReplies) else pick(wakeReplies),
+            )
+        }
+
+        val farewellPhrases = setOf(
+            "adios", "hasta luego", "hasta pronto", "chao", "chau", "nos vemos",
+            "descansa", "ve a dormir", "duerme", "apagate", "bye", "ya es todo",
+            "eso es todo", "nada mas", "nada mas gracias", "gracias eso es todo",
+        )
+        if (cmd in farewellPhrases || fullNorm in farewellPhrases) {
+            return VoiceCommand.Greeting(reply = pick(farewellReplies), isFarewell = true)
+        }
+
+        val wakePhrases = setOf(
+            "estas despierto", "estas despierta", "despierta", "despiertate",
+            "sigues ahi", "estas ahi", "ahi estas", "me escuchas", "me oyes",
+            "estas en linea", "estas listo", "estas lista", "listo", "en linea",
+            "despertaste", "ya despertaste", "estas activo", "activo", "presente",
+            "atencion", "escuchame", "dime", "me copias", "recibido",
+        )
+        if (cmd in wakePhrases ||
+            cmd.contains("estas despierto") ||
+            cmd.contains("sigues ahi") ||
+            cmd.contains("me escuchas") ||
+            cmd.contains("me oyes")
+        ) {
+            // Only intercept when it's purely a wake check (short utterance)
+            if (cmd.split(" ").size <= 6) {
+                return VoiceCommand.Greeting(reply = pick(wakeReplies))
+            }
+        }
+
+        val morningPhrases = setOf("buenos dias", "buen dia", "buenos dias jarvis")
+        if (cmd in morningPhrases) return VoiceCommand.Greeting(reply = pick(morningReplies))
+
+        val afternoonPhrases = setOf("buenas tardes", "buena tarde", "buenas tardes jarvis")
+        if (cmd in afternoonPhrases) return VoiceCommand.Greeting(reply = pick(afternoonReplies))
+
+        val nightPhrases = setOf("buenas noches", "buena noche", "buenas noches jarvis")
+        if (cmd in nightPhrases) return VoiceCommand.Greeting(reply = pick(nightReplies))
+
+        val howPhrases = setOf(
+            "como estas", "que tal", "como te va", "como andas", "todo bien",
+            "como has estado", "que cuentas", "como te sientes", "hola como estas",
+            "que onda", "que hay", "que pasa",
+        )
+        if (cmd in howPhrases) return VoiceCommand.Greeting(reply = pick(howAreYouReplies))
+
+        val simpleGreetings = setOf("hola", "buenas", "saludos", "hey", "oye", "alo", "que hubo", "hola que tal", "buenas que tal")
+        if (cmd in simpleGreetings) return VoiceCommand.Greeting(reply = pick(greetingReplies))
+
+        val thanksPhrases = setOf("gracias", "muchas gracias", "mil gracias", "te lo agradezco", "perfecto gracias", "genial gracias", "excelente", "muy bien gracias")
+        if (cmd in thanksPhrases) return VoiceCommand.Greeting(reply = pick(thanksReplies))
+
+        return null
     }
 
     private fun parseSendChatToEditor(cmd: String, original: String): VoiceCommand.SendLastChatToEditor? {

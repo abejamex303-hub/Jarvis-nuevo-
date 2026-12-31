@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.VoiceCommandParser
+import com.example.ui.theme.ApprovedLime
 import com.example.ui.theme.EditorialGold
 import com.example.ui.theme.EditorialGoldBright
 import com.example.ui.theme.EditorialGoldDeep
@@ -107,9 +108,9 @@ fun VoiceOrbFab(
             .background(
                 Brush.radialGradient(
                     colors = if (isListening) {
-                        listOf(OverlordCrimson, Color(0xFF42081B))
+                        listOf(OverlordCrimson, Color(0xFF3A111C))
                     } else {
-                        listOf(Color(0xFF0E2C33), Color(0xFF040B0E))
+                        listOf(Color(0xFF142730), Color(0xFF0A1419))
                     },
                 ),
             )
@@ -155,14 +156,22 @@ fun VoiceOrbFab(
 fun VoiceCommandOverlay(
     visible: Boolean,
     isListening: Boolean,
+    isThinking: Boolean = false,
     alexaModeEnabled: Boolean = false,
     voiceRms: Float,
     partialText: String,
     lastCommandBadge: String?,
+    lastReply: String? = null,
+    needsLangPackHelp: Boolean = false,
+    needsNotificationHelp: Boolean = false,
     showHelp: Boolean,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
     onToggleAlexaMode: () -> Unit = {},
+    onUseSystemMic: () -> Unit = {},
+    onOpenAiSettings: () -> Unit = {},
+    onOpenNotificationAccess: () -> Unit = {},
+    onOpenVoiceSettings: () -> Unit = {},
     onRunQuickCommand: (String) -> Unit,
     onToggleHelp: () -> Unit,
     onDismiss: () -> Unit,
@@ -183,7 +192,7 @@ fun VoiceCommandOverlay(
                 .clip(hudShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(SurfaceCardSolid.copy(alpha = 0.98f), Color(0xFA03090C)),
+                        listOf(SurfaceCardSolid.copy(alpha = 0.98f), Color(0xFA0A1318)),
                     ),
                 )
                 .border(
@@ -272,8 +281,9 @@ fun VoiceCommandOverlay(
                 Text(
                     text = when {
                         partialText.isNotBlank() -> "\"$partialText\""
-                        isListening -> "Di una orden de teléfono o de editor: \"¿Qué hora es?\", \"Pon alarma a las 7\", \"Corrige este capítulo\"..."
-                        else -> "Toca el núcleo, activa Modo Alexa o elige una orden rápida."
+                        isThinking -> "Procesando tu consulta..."
+                        isListening -> "Habla libremente: \"JARVIS, ¿estás despierto?\", \"Hola\", \"¿Qué hora es?\" o cualquier pregunta..."
+                        else -> "Toca el núcleo, di \"Hola JARVIS\" o elige una orden rápida."
                     },
                     style = if (partialText.isNotBlank()) {
                         MaterialTheme.typography.titleSmall
@@ -289,10 +299,94 @@ fun VoiceCommandOverlay(
                     overflow = TextOverflow.Ellipsis,
                 )
 
+                // Live JARVIS spoken response card (Alexa / AI chat feedback right inside the HUD)
+                if (!showHelp && !lastReply.isNullOrBlank()) {
+                    Surface(
+                        shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 4.dp, bottomStart = 4.dp),
+                        color = ResearchCyan.copy(alpha = 0.09f),
+                        border = BorderStroke(0.9.dp, ResearchCyan.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = lastReply,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        )
+                    }
+                }
+
+                // Fallback helpers ONLY if all background Spanish speech recognizers are unavailable
+                if (needsLangPackHelp && !showHelp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onUseSystemMic,
+                            border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.85f)),
+                            shape = CutCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("use_system_mic_button"),
+                        ) {
+                            Icon(AlienIcons.CommsMic, contentDescription = null, tint = ResearchCyan, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Usar micrófono del sistema", color = ResearchCyan, style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenAiSettings,
+                            border = BorderStroke(1.dp, EditorialGold.copy(alpha = 0.8f)),
+                            shape = CutCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("voice_open_ai_settings_button"),
+                        ) {
+                            Icon(AlienIcons.ReactorFilled, contentDescription = null, tint = EditorialGold, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Configurar IA gratis (voz en nube)", color = EditorialGold, style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenVoiceSettings,
+                            border = BorderStroke(0.8.dp, GlassTopHighlight),
+                            shape = CutCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("open_voice_settings_button"),
+                        ) {
+                            Icon(AlienIcons.Calibration, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Ajustes de voz del teléfono", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+
+                // One-tap notification access helper when reading/replying to messages
+                if (needsNotificationHelp && !showHelp) {
+                    OutlinedButton(
+                        onClick = onOpenNotificationAccess,
+                        border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.85f)),
+                        shape = CutCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("open_notification_access_button"),
+                    ) {
+                        Icon(AlienIcons.SignalOn, contentDescription = null, tint = ResearchCyan, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Activar acceso a mensajes", color = ResearchCyan, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
                 // Modo Alexa hands-free continuous toggle pill
                 Surface(
                     shape = CutCornerShape(8.dp),
-                    color = if (alexaModeEnabled) EditorialGold.copy(alpha = 0.2f) else Color(0xFF0A1B21),
+                    color = if (alexaModeEnabled) EditorialGold.copy(alpha = 0.16f) else Color(0xFF0D181E),
                     border = BorderStroke(
                         1.dp,
                         if (alexaModeEnabled) EditorialGold else ResearchCyan.copy(alpha = 0.4f),
@@ -341,11 +435,15 @@ fun VoiceCommandOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listOf(
+                            "¿Cómo está el clima?",
+                            "Ver mis alarmas",
+                            "Lee mis mensajes",
                             "¿Qué hora es?",
                             "Batería",
                             "Temporizador de 5 minutos",
                             "Corrige este capítulo",
                             "Lee este capítulo",
+                            "Manda esto al editor",
                             "Resumen del manual",
                             "Siguiente verificar",
                             "Ilustrar capítulos",
@@ -380,7 +478,7 @@ fun VoiceCommandOverlay(
                         VoiceCommandParser.quickSamples.forEach { sample ->
                             Surface(
                                 shape = CutCornerShape(8.dp),
-                                color = Color(0xFF0A1B21),
+                                color = Color(0xFF0D181E),
                                 border = BorderStroke(0.7.dp, EditorialGold.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -410,6 +508,7 @@ fun VoiceCommandOverlay(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = when (sample.category) {
                                                 "TELÉFONO" -> ResearchCyan
+                                                "INTERNET" -> ApprovedLime
                                                 "EDITOR" -> EditorialGold
                                                 else -> OverlordCrimson
                                             },

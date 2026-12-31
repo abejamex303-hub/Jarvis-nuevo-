@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.ChatMessage
@@ -110,6 +111,7 @@ fun JarvisChatScreen(
         }
     }
 
+    val imeVisible = WindowInsets.isImeVisible
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -120,20 +122,20 @@ fun JarvisChatScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp)
-                .padding(bottom = 86.dp),
+                .padding(bottom = if (imeVisible) 6.dp else 86.dp),
         ) {
-            // Command Deck Floating Mecha Visor Header
-            val deckShape = CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp, topEnd = 4.dp, bottomStart = 4.dp)
+            // Sleek single-row command bar
+            val deckShape = CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp, topEnd = 4.dp, bottomStart = 4.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .clip(deckShape)
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                SurfaceCardSolid.copy(alpha = 0.94f),
-                                Color(0xF0040B0E),
+                                SurfaceCardSolid.copy(alpha = 0.96f),
+                                Color(0xF50A1318),
                             ),
                         ),
                     )
@@ -145,76 +147,65 @@ fun JarvisChatScreen(
                         deckShape,
                     ),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+                    OjoVigilante(
+                        isActive = chatBusy || isListening,
+                        modifier = Modifier.size(width = 48.dp, height = 28.dp),
+                    )
+                    Text(
+                        text = chatStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (chatBusy || isListening) EditorialGoldBright else ResearchCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onToggleTts) {
                             Icon(
                                 imageVector = if (ttsEnabled) AlienIcons.SignalOn else AlienIcons.SignalOff,
                                 contentDescription = if (ttsEnabled) "Silenciar voz" else "Activar voz",
                                 tint = if (ttsEnabled) ResearchCyan else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(19.dp),
                             )
                         }
-                        OjoVigilante(
-                            isActive = chatBusy || isListening,
-                            modifier = Modifier.size(width = 132.dp, height = 52.dp),
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = onOpenAiSettings,
-                                modifier = Modifier.testTag("chat_ai_settings_button"),
-                            ) {
-                                Icon(
-                                    imageVector = AlienIcons.Calibration,
-                                    contentDescription = "Configurar motores de IA",
-                                    tint = EditorialGold,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            IconButton(onClick = onClearChat) {
-                                Icon(
-                                    imageVector = AlienIcons.Purge,
-                                    contentDescription = stringResource(R.string.cd_clear_chat),
-                                    tint = OverlordCrimson,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = chatStatus,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (chatBusy || isListening) EditorialGoldBright else ResearchCyan,
-                    )
-                    FilterChip(
-                        selected = useLibrary,
-                        onClick = onToggleLibrary,
-                        leadingIcon = {
+                        IconButton(
+                            onClick = onToggleLibrary,
+                            modifier = Modifier.testTag("chat_toggle_library_button"),
+                        ) {
                             Icon(
                                 imageVector = AlienIcons.Archive,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                contentDescription = if (useLibrary) "Biblioteca activa ($libraryCount)" else "Activar biblioteca ($libraryCount)",
+                                tint = if (useLibrary) ApprovedLime else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp),
                             )
-                        },
-                        label = {
-                            Text(
-                                text = if (useLibrary) "Biblioteca activa ($libraryCount)" else "Sin Biblioteca",
-                                style = MaterialTheme.typography.labelSmall,
+                        }
+                        IconButton(
+                            onClick = onOpenAiSettings,
+                            modifier = Modifier.testTag("chat_ai_settings_button"),
+                        ) {
+                            Icon(
+                                imageVector = AlienIcons.Calibration,
+                                contentDescription = "Configurar motores de IA",
+                                tint = EditorialGold,
+                                modifier = Modifier.size(19.dp),
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = ResearchCyan.copy(alpha = 0.16f),
-                            selectedLabelColor = ResearchCyan,
-                        ),
-                    )
+                        }
+                        IconButton(onClick = onClearChat) {
+                            Icon(
+                                imageVector = AlienIcons.Purge,
+                                contentDescription = stringResource(R.string.cd_clear_chat),
+                                tint = OverlordCrimson,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -224,8 +215,8 @@ fun JarvisChatScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(messages, key = { it.id }) { msg ->
                     val bubbleShape = CutCornerShape(
@@ -244,9 +235,9 @@ fun JarvisChatScreen(
                         )
                     }
                     val bgBrush = if (msg.isJarvis) {
-                        Brush.verticalGradient(listOf(Color(0xF20D232A), Color(0xF2040B0E)))
+                        Brush.verticalGradient(listOf(Color(0xF5112028), Color(0xF50B151A)))
                     } else {
-                        Brush.verticalGradient(listOf(Color(0xF20E1D29), Color(0xF2060F16)))
+                        Brush.verticalGradient(listOf(Color(0xF513242E), Color(0xF50C171E)))
                     }
 
                     Row(
@@ -255,7 +246,7 @@ fun JarvisChatScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.92f)
+                                .fillMaxWidth(0.88f)
                                 .clip(bubbleShape)
                                 .background(bgBrush)
                                 .border(1.dp, borderBrush, bubbleShape)
@@ -268,8 +259,8 @@ fun JarvisChatScreen(
                                 ),
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

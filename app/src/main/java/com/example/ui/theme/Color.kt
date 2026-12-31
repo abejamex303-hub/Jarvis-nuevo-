@@ -2,53 +2,63 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Alien Dreadnought AI — abyssal void obsidian, biomechanical teal-alloy hull, glowing bio-emerald plasma, crimson breach optics
-val ObsidianCanvas = Color(0xFF030709) // Deep space void obsidian-teal
-val DeepVioletBg = Color(0xFF071014) // Biomechanical bulkhead hull base
-val SurfaceCard = Color(0xE80A161C) // Smoked alien alloy plate
-val SurfaceCardSolid = Color(0xFF0A161C)
-val SurfaceCardElevated = Color(0xF210242D) // Raised command bridge console
-val SurfaceOutline = Color(0xFF1E444D) // Hull rib seam
-val SurfaceOutlineBright = Color(0xFF5CA2AB) // Cold anodized xenotech rim
-val SurfaceOutlineStrong = Color(0xFF00E5B0) // Energized bio-plasma seam
-val GlassTopHighlight = Color(0x4D9EFFF0) // Specular hologram edge
-val GlassBottomFade = Color(0x2200D4A8) // Bio-emerald plasma underglow
+// Alien Dreadnought AI — refined 60/30/10 palette: calm slate-petrol hull, mineral alloy text, single bio-emerald lead accent
+val ObsidianCanvas = Color(0xFF081014) // Deep slate-petrol void base (softer than harsh pure black)
+val DeepVioletBg = Color(0xFF0B1419) // Bulkhead hull base
+val SurfaceCard = Color(0xEB0F1A20) // Matte alien alloy plate
+val SurfaceCardSolid = Color(0xFF0F1A20)
+val SurfaceCardElevated = Color(0xF215232B) // Raised command bridge console
+val SurfaceOutline = Color(0xFF1E313A) // Subtle hull seam
+val SurfaceOutlineBright = Color(0xFF3E616E) // Calm anodized steel rim
+val SurfaceOutlineStrong = Color(0xFF1CC8A0) // Focused bio-emerald seam
+val GlassTopHighlight = Color(0x2E9BD8CC) // Whisper specular edge
+val GlassBottomFade = Color(0x161CC8A0) // Subtle emerald underglow
 
-// Primary xenotech core accent — luminous alien bio-emerald plasma
-val EditorialGold = Color(0xFF00E6AE)
-val EditorialGoldBright = Color(0xFF6AFFDA)
-val EditorialGoldDeep = Color(0xFF009978)
-val EditorialGoldContainer = Color(0xFF052E28)
-val EditorialGoldOn = Color(0xFF021410) // High-contrast obsidian ink on luminous plasma
+// Primary protagonist accent (10%) — sophisticated bio-emerald plasma
+val EditorialGold = Color(0xFF1CC8A0)
+val EditorialGoldBright = Color(0xFF69DFC4)
+val EditorialGoldDeep = Color(0xFF129478)
+val EditorialGoldContainer = Color(0xFF0D2B27)
+val EditorialGoldOn = Color(0xFF041714) // High-contrast obsidian ink on emerald
 
-// Secondary optical sensor accent — cold astral telemetry cyan
-val ResearchCyan = Color(0xFF42C8FF)
-val ResearchCyanContainer = Color(0xFF062130)
+// Secondary semantic accent — muted astral cyan for data, weather, web sources
+val ResearchCyan = Color(0xFF5BB5D5)
+val ResearchCyanContainer = Color(0xFF0D2430)
 
-// Critical breach / villain optic — menacing plasma crimson
-val OverlordCrimson = Color(0xFFFF2F5E)
-val OverlordCrimsonContainer = Color(0xFF3C0818)
+// Critical semantic accent — sober crimson only for stop, record, delete
+val OverlordCrimson = Color(0xFFE0526B)
+val OverlordCrimsonContainer = Color(0xFF2E1119)
 
-// Online / approved bio-signal green
-val ApprovedLime = Color(0xFF4DFF88)
-val ApprovedLimeContainer = Color(0xFF072B17)
+// Approved status — unified soft emerald family (no competing neon lime)
+val ApprovedLime = Color(0xFF47C7A5)
+val ApprovedLimeContainer = Color(0xFF0D2B24)
 
-// Warp amber caution
-val VerifyAmber = Color(0xFFFFBE3B)
-val VerifyAmberContainer = Color(0xFF332100)
+// Caution / [VERIFICAR] — matte amber
+val VerifyAmber = Color(0xFFE0A94B)
+val VerifyAmberContainer = Color(0xFF2C210E)
 
-// Crisp cold alloy typography tokens
-val InkPrimary = Color(0xFFECFAF7)
-val InkSecondary = Color(0xFF9ABCB8)
-val InkMuted = Color(0xFF5C7F7D)
+// Crisp mineral alloy typography tokens (30%)
+val InkPrimary = Color(0xFFE6F0EF)
+val InkSecondary = Color(0xFF8EA4A8)
+val InkMuted = Color(0xFF5D747A)
 
-// Ambient orbital plasma & starship halos
-val GlowViolet = Color(0x3800C49A) // Bio-emerald nebula wash
-val GlowCrimson = Color(0x2EFF1F52) // Distant breach warning glow
-val GlowCyan = Color(0x2438BFFF) // Astral viewport glow
+// Subtle ambient orbital halos
+val GlowViolet = Color(0x221CC8A0) // Calm emerald wash
+val GlowCrimson = Color(0x1AE0526B) // Soft breach wash
+val GlowCyan = Color(0x185BB5D5) // Soft viewport wash
 
 // Disabled console controls
-val ArmorDisabledTop = Color(0xFF13262C)
-val ArmorDisabledBottom = Color(0xFF0C181C)
-val ArmorDisabledBorder = Color(0xFF23424A)
-val ArmorDisabledInk = Color(0xFF5D7A7E)
+val ArmorDisabledTop = Color(0xFF132026)
+val ArmorDisabledBottom = Color(0xFF0D171C)
+val ArmorDisabledBorder = Color(0xFF21343D)
+val ArmorDisabledInk = Color(0xFF5F757C)
+
+// Optional warm "Mesa de editor / Papel" reading surface inside Studio Draft
+val EditorPaperSurface = Color(0xFFF4F3EE)
+val EditorPaperInk = Color(0xFF1D2633)
+val EditorPaperMuted = Color(0xFF5C6878)
+val EditorPaperBorder = Color(0xFFD8D5CC)
+val EditorPaperAccent = Color(0xFF1F6F63)
+val EditorPaperAlert = Color(0xFFC24354)
+val EditorPaperTipBg = Color(0xFFE9F2F0)
+val EditorPaperWarnBg = Color(0xFFFAEEEF)
