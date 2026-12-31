@@ -87,7 +87,7 @@ jobs:
             echo "::warning::Generated a temporary release keystore. To install future updates without uninstalling first, save RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD as GitHub secrets."
           fi
 
-      - name: Build release APK (DeepSeek engine, no Firebase required)
+      - name: Build release APK (Groq + Gemini, no Firebase required)
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Upload APK artifact

@@ -24,7 +24,8 @@ fun describeAiError(e: Exception, fallback: String): String {
             raw.startsWith("Saldo insuficiente") ||
             raw.startsWith("Modelo o URL") ||
             raw.startsWith("Se alcanzó el límite") ||
-            raw.startsWith("DeepSeek") ||
+            raw.startsWith("Servidores de ") ||
+            raw.startsWith("Groq") ||
             raw.startsWith("Gemini") ||
             raw.startsWith("La URL de ") ||
             raw.startsWith("Falta ingresar") ||

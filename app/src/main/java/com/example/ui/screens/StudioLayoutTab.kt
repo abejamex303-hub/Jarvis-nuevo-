@@ -25,10 +25,6 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NavigateBefore
 import androidx.compose.material.icons.automirrored.outlined.NavigateNext
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +51,7 @@ import com.example.core.LayoutPreset
 import com.example.core.ManualProject
 import com.example.core.PageSizeOption
 import com.example.core.PipelineState
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.GradientPrimaryButton
 import com.example.ui.components.SectionEyebrow
@@ -77,6 +74,7 @@ fun StudioLayoutTab(
     onNextPage: () -> Unit,
     onSavePdf: () -> Unit,
     onSharePdf: () -> Unit,
+    onSaveMarkdown: () -> Unit = {},
 ) {
     val options = manual.layout
 
@@ -222,7 +220,7 @@ fun StudioLayoutTab(
                                                 )
                                                 if (selected) {
                                                     Icon(
-                                                        imageVector = Icons.Outlined.CheckCircle,
+                                                        imageVector = AlienIcons.SealCheck,
                                                         contentDescription = null,
                                                         tint = EditorialGold,
                                                         modifier = Modifier.size(16.dp),
@@ -237,6 +235,9 @@ fun StudioLayoutTab(
                                             )
                                         }
                                     }
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -265,6 +266,9 @@ fun StudioLayoutTab(
                     LayoutToggleRow("Cajas destacadas (TIP / IMPORTANTE)", options.includeCallouts) { checked ->
                         onUpdateLayout { it.copy(includeCallouts = checked) }
                     }
+                    LayoutToggleRow("Ilustraciones de capítulos", options.includeChapterImages) { checked ->
+                        onUpdateLayout { it.copy(includeChapterImages = checked) }
+                    }
                     LayoutToggleRow("Resumen de control editorial", options.includeEditorialSummary) { checked ->
                         onUpdateLayout { it.copy(includeEditorialSummary = checked) }
                     }
@@ -280,11 +284,35 @@ fun StudioLayoutTab(
                         } else {
                             "ACTUALIZAR MAQUETACIÓN PDF"
                         },
-                        icon = Icons.Outlined.AutoAwesome,
+                        icon = AlienIcons.ReactorFilled,
                         enabled = !pipeline.isRunning && manual.chapters.any { it.body.isNotBlank() },
                         onClick = onGeneratePdf,
                         modifier = Modifier.testTag("generate_pdf_button"),
                     )
+
+                    OutlinedButton(
+                        onClick = onSaveMarkdown,
+                        enabled = manual.chapters.any { it.body.isNotBlank() },
+                        border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.7f)),
+                        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("export_markdown_button"),
+                    ) {
+                        Icon(
+                            imageVector = AlienIcons.MarkdownDoc,
+                            contentDescription = "Exportar Markdown",
+                            tint = ResearchCyan,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "EXPORTAR MARKDOWN (.MD)",
+                            color = ResearchCyan,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
         }
@@ -316,7 +344,7 @@ fun StudioLayoutTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(CutCornerShape(10.dp))
-                                .background(Color(0xFF090611))
+                                .background(Color(0xFF040A0D))
                                 .border(1.dp, SurfaceOutline, CutCornerShape(10.dp))
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center,
@@ -370,7 +398,7 @@ fun StudioLayoutTab(
                         ) {
                             GradientPrimaryButton(
                                 text = "GUARDAR PDF",
-                                icon = Icons.Outlined.Download,
+                                icon = AlienIcons.DownloadBeam,
                                 onClick = onSavePdf,
                                 modifier = Modifier
                                     .weight(1f)
@@ -386,7 +414,7 @@ fun StudioLayoutTab(
                                     .testTag("share_pdf_button"),
                             ) {
                                 Icon(
-                                    Icons.Outlined.Share,
+                                    AlienIcons.RelayShare,
                                     contentDescription = stringResource(R.string.cd_share_pdf),
                                     tint = ResearchCyan,
                                     modifier = Modifier.size(18.dp),

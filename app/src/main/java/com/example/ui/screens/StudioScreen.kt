@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.core.ChapterImageStyle
 import com.example.core.EnhanceMode
 import com.example.core.LayoutOptions
 import com.example.core.ManualTone
@@ -60,10 +61,16 @@ fun StudioScreen(
     onUpdateChapter: (Int, String, String) -> Unit,
     onAddChapter: () -> Unit,
     onDeleteChapter: (Int) -> Unit,
+    onMoveChapter: (Int, Int) -> Unit = { _, _ -> },
+    onCopiedNotice: (String) -> Unit = {},
     onToggleApproveChapter: (Int) -> Unit,
     onEnhanceChapter: (Int, EnhanceMode) -> Unit,
     onRegenerateChapter: (Int) -> Unit,
     onUndoChapter: (Int) -> Unit,
+    onSelectImageStyle: (ChapterImageStyle) -> Unit = {},
+    onGenerateChapterImage: (Int) -> Unit = {},
+    onGenerateAllChapterImages: () -> Unit = {},
+    onRemoveChapterImage: (Int) -> Unit = {},
     onAddSource: (String, String) -> Unit,
     onOpenUrl: (String, String?) -> Unit,
     onRemoveSource: (String) -> Unit,
@@ -74,6 +81,7 @@ fun StudioScreen(
     onNextPage: () -> Unit,
     onSavePdf: () -> Unit,
     onSharePdf: () -> Unit,
+    onSaveMarkdown: () -> Unit = {},
 ) {
     val hasDraft = state.activeManual.chapters.any { it.body.isNotBlank() }
     val hasPdf = state.pdfPreviewBitmaps.isNotEmpty()
@@ -179,10 +187,19 @@ fun StudioScreen(
                     manual = state.activeManual,
                     activeChapterIndex = state.activeChapterIndex,
                     chapterBusyId = state.chapterBusyId,
+                    chapterImageBusyId = state.chapterImageBusyId,
+                    batchImagesBusy = state.batchImagesBusy,
+                    selectedImageStyle = state.selectedImageStyle,
+                    onSelectImageStyle = onSelectImageStyle,
+                    onGenerateChapterImage = onGenerateChapterImage,
+                    onGenerateAllChapterImages = onGenerateAllChapterImages,
+                    onRemoveChapterImage = onRemoveChapterImage,
                     onSelectChapter = onSelectChapter,
                     onUpdateChapter = onUpdateChapter,
                     onAddChapter = onAddChapter,
                     onDeleteChapter = onDeleteChapter,
+                    onMoveChapter = onMoveChapter,
+                    onCopiedNotice = onCopiedNotice,
                     onToggleApproveChapter = onToggleApproveChapter,
                     onEnhanceChapter = onEnhanceChapter,
                     onRegenerateChapter = onRegenerateChapter,
@@ -205,6 +222,7 @@ fun StudioScreen(
                     onNextPage = onNextPage,
                     onSavePdf = onSavePdf,
                     onSharePdf = onSharePdf,
+                    onSaveMarkdown = onSaveMarkdown,
                 )
             }
         }

@@ -2,8 +2,11 @@ package com.example.core
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -187,6 +190,10 @@ object PdfTypesetter {
                     metaPaint.measureText(it)
                 }
                 y += objLines.size * 13f + 18f
+            }
+            if (options.includeChapterImages && !chapter.imagePath.isNullOrBlank() && File(chapter.imagePath).exists()) {
+                val imgH = (contentW * 9f / 16f).coerceAtMost(215f)
+                y += imgH + 26f
             }
             val blocks = parseBlocks(chapter.body, options.includeCallouts)
             for (block in blocks) {
@@ -464,6 +471,55 @@ object PdfTypesetter {
                 }
                 metaPaint.color = muted
                 y += boxH + 14f
+            }
+
+            if (options.includeChapterImages && !chapter.imagePath.isNullOrBlank()) {
+                val imgFile = File(chapter.imagePath)
+                if (imgFile.exists()) {
+                    val bmp = runCatching { BitmapFactory.decodeFile(imgFile.absolutePath) }.getOrNull()
+                    if (bmp != null) {
+                        val imgH = (contentW * 9f / 16f).coerceAtMost(215f)
+                        ensureSpace(imgH + 26f)
+                        c = canvas!!
+                        val destRect = RectF(marginX, y, marginX + contentW, y + imgH)
+                        val clipPath = Path().apply {
+                            addRoundRect(destRect, 8f, 8f, Path.Direction.CW)
+                        }
+                        // Compute center-crop source rect
+                        val srcRatio = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+                        val dstRatio = contentW / imgH
+                        val srcRect = if (srcRatio > dstRatio) {
+                            val newW = (bmp.height * dstRatio).toInt()
+                            val left = ((bmp.width - newW) / 2).coerceAtLeast(0)
+                            Rect(left, 0, (left + newW).coerceAtMost(bmp.width), bmp.height)
+                        } else {
+                            val newH = (bmp.width / dstRatio).toInt()
+                            val top = ((bmp.height - newH) / 2).coerceAtLeast(0)
+                            Rect(0, top, bmp.width, (top + newH).coerceAtMost(bmp.height))
+                        }
+                        c.save()
+                        c.clipPath(clipPath)
+                        c.drawBitmap(bmp, srcRect, destRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                        c.restore()
+                        bmp.recycle()
+
+                        // Subtle frame around the illustration
+                        shapePaint.style = Paint.Style.STROKE
+                        shapePaint.strokeWidth = 0.9f
+                        shapePaint.color = accent
+                        shapePaint.alpha = 140
+                        c.drawRoundRect(destRect, 8f, 8f, shapePaint)
+                        shapePaint.alpha = 255
+                        shapePaint.style = Paint.Style.FILL
+
+                        // Caption
+                        y += imgH + 12f
+                        metaPaint.color = muted
+                        val caption = "Figura ${idx + 1} — ${chTitle.take(68)}"
+                        c.drawText(caption, marginX, y, metaPaint)
+                        y += 14f
+                    }
+                }
             }
 
             val blocks = parseBlocks(chapter.body, options.includeCallouts)

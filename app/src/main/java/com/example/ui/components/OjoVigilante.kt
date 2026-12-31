@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Animated angular mecha optic core (Decepticon / rogue AI visor) with:
+ * Animated alien starship AI optic core (bio-plasma radar visor) with:
  * - Predatory autonomous eye saccades (darts, locks on, sweeps)
  * - Touch-tracking lock-on when dragged or tapped inside the visor
  * - Rotating HUD targeting reticle and anamorphic crimson laser flare
@@ -192,50 +192,72 @@ fun OjoVigilante(
             )
         }
 
-        // Rotating segmented HUD targeting arcs
+        // Rotating outer alien orbital ring & counter-rotating inner containment arcs
         rotate(degrees = reticleAngle, pivot = Offset(cx, cy)) {
-            val arcR = r * 1.48f
+            val arcR = r * 1.56f
             val arcSize = Size(arcR * 2f, arcR * 2f)
             val topLeft = Offset(cx - arcR, cy - arcR)
-            val stroke = Stroke(width = (r * 0.08f).coerceAtLeast(1.4f), cap = StrokeCap.Butt)
-            val arcColor = if (isActive) accentColor.copy(alpha = 0.85f) else SurfaceOutlineBright.copy(alpha = 0.55f)
-            drawArc(arcColor, startAngle = 15f, sweepAngle = 60f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-            drawArc(arcColor, startAngle = 135f, sweepAngle = 60f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-            drawArc(arcColor, startAngle = 255f, sweepAngle = 60f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            val stroke = Stroke(width = (r * 0.085f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+            val arcColor = if (isActive) accentColor.copy(alpha = 0.92f) else accentColor.copy(alpha = 0.48f)
+            drawArc(arcColor, startAngle = 10f, sweepAngle = 68f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            drawArc(arcColor, startAngle = 130f, sweepAngle = 68f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            drawArc(arcColor, startAngle = 250f, sweepAngle = 68f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        }
+        // Counter-rotating radar sweep arc
+        rotate(degrees = -reticleAngle * 1.4f, pivot = Offset(cx, cy)) {
+            val innerR = r * 1.24f
+            drawArc(
+                color = OverlordCrimson.copy(alpha = if (isActive) 0.72f else 0.34f),
+                startAngle = 0f,
+                sweepAngle = 52f,
+                useCenter = false,
+                topLeft = Offset(cx - innerR, cy - innerR),
+                size = Size(innerR * 2f, innerR * 2f),
+                style = Stroke(width = (r * 0.06f).coerceAtLeast(1.1f), cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = SurfaceOutlineBright.copy(alpha = 0.52f),
+                startAngle = 180f,
+                sweepAngle = 58f,
+                useCenter = false,
+                topLeft = Offset(cx - innerR, cy - innerR),
+                size = Size(innerR * 2f, innerR * 2f),
+                style = Stroke(width = (r * 0.05f).coerceAtLeast(1.0f), cap = StrokeCap.Round),
+            )
         }
 
-        // Outer angular armored mecha visor housing
+        // Outer angular armored alien lens housing
         val w = r * 2.85f
         val h = r * 0.92f
-        val bevel = r * 0.48f
+        val bevel = r * 0.52f
         val housingPath = Path().apply {
-            moveTo(cx - w, cy - h * 0.12f)
+            moveTo(cx - w, cy - h * 0.06f)
             lineTo(cx - w + bevel, cy - h)
             lineTo(cx + w - bevel, cy - h)
-            lineTo(cx + w, cy - h * 0.12f)
-            lineTo(cx + w - bevel * 1.25f, cy + h * 0.82f)
-            lineTo(cx, cy + h * 1.12f)
-            lineTo(cx - w + bevel * 1.25f, cy + h * 0.82f)
+            lineTo(cx + w, cy - h * 0.06f)
+            lineTo(cx + w - bevel * 1.2f, cy + h * 0.86f)
+            lineTo(cx, cy + h * 1.15f)
+            lineTo(cx - w + bevel * 1.2f, cy + h * 0.86f)
             close()
         }
 
         drawPath(
             path = housingPath,
-            color = ObsidianCanvas.copy(alpha = 0.94f),
+            color = ObsidianCanvas.copy(alpha = 0.95f),
         )
         drawPath(
             path = housingPath,
             brush = Brush.horizontalGradient(
                 listOf(
-                    SurfaceOutlineBright.copy(alpha = 0.7f),
+                    SurfaceOutlineBright.copy(alpha = 0.72f),
                     accentColor,
-                    SurfaceOutlineBright.copy(alpha = 0.7f),
+                    SurfaceOutlineBright.copy(alpha = 0.72f),
                 ),
             ),
             style = Stroke(width = (r * 0.11f).coerceAtLeast(1.5f)),
         )
 
-        // Predatory inner V-slit visor
+        // Alien holographic plasma slit visor
         val sw = r * 2.3f
         val slitPath = Path().apply {
             moveTo(cx - sw, cy - r * 0.28f)
@@ -253,9 +275,9 @@ fun OjoVigilante(
             brush = Brush.horizontalGradient(
                 colorStops = arrayOf(
                     0f to Color.Transparent,
-                    0.2f to accentColor.copy(alpha = 0.4f),
-                    0.5f to accentColor.copy(alpha = (0.85f * pulse).coerceAtMost(1f)),
-                    0.8f to accentColor.copy(alpha = 0.4f),
+                    0.2f to accentColor.copy(alpha = 0.42f),
+                    0.5f to accentColor.copy(alpha = (0.88f * pulse).coerceAtMost(1f)),
+                    0.8f to accentColor.copy(alpha = 0.42f),
                     1f to Color.Transparent,
                 ),
             ),

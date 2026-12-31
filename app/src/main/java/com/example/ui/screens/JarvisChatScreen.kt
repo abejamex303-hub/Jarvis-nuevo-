@@ -23,16 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -62,6 +52,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.ChatMessage
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.OjoVigilante
 import com.example.ui.theme.ApprovedLime
 import com.example.ui.theme.ArmorDisabledBorder
@@ -131,7 +122,7 @@ fun JarvisChatScreen(
                         Brush.verticalGradient(
                             listOf(
                                 SurfaceCardSolid.copy(alpha = 0.94f),
-                                Color(0xF0090611),
+                                Color(0xF0040B0E),
                             ),
                         ),
                     )
@@ -155,7 +146,7 @@ fun JarvisChatScreen(
                     ) {
                         IconButton(onClick = onToggleTts) {
                             Icon(
-                                imageVector = if (ttsEnabled) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                                imageVector = if (ttsEnabled) AlienIcons.SignalOn else AlienIcons.SignalOff,
                                 contentDescription = if (ttsEnabled) "Silenciar voz" else "Activar voz",
                                 tint = if (ttsEnabled) ResearchCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -171,7 +162,7 @@ fun JarvisChatScreen(
                                 modifier = Modifier.testTag("chat_ai_settings_button"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Tune,
+                                    imageVector = AlienIcons.Calibration,
                                     contentDescription = "Configurar motores de IA",
                                     tint = EditorialGold,
                                     modifier = Modifier.size(20.dp),
@@ -179,7 +170,7 @@ fun JarvisChatScreen(
                             }
                             IconButton(onClick = onClearChat) {
                                 Icon(
-                                    imageVector = Icons.Outlined.DeleteSweep,
+                                    imageVector = AlienIcons.Purge,
                                     contentDescription = stringResource(R.string.cd_clear_chat),
                                     tint = OverlordCrimson,
                                     modifier = Modifier.size(20.dp),
@@ -197,7 +188,7 @@ fun JarvisChatScreen(
                         onClick = onToggleLibrary,
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                imageVector = AlienIcons.Archive,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -242,9 +233,9 @@ fun JarvisChatScreen(
                         )
                     }
                     val bgBrush = if (msg.isJarvis) {
-                        Brush.verticalGradient(listOf(Color(0xF21D1333), Color(0xF20D0916)))
+                        Brush.verticalGradient(listOf(Color(0xF20D232A), Color(0xF2040B0E)))
                     } else {
-                        Brush.verticalGradient(listOf(Color(0xF2171B2C), Color(0xF20E101C)))
+                        Brush.verticalGradient(listOf(Color(0xF20E1D29), Color(0xF2060F16)))
                     }
 
                     Row(
@@ -303,7 +294,7 @@ fun JarvisChatScreen(
                                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
                                     ) {
                                         Icon(
-                                            Icons.Outlined.AutoAwesome,
+                                            AlienIcons.ReactorFilled,
                                             contentDescription = null,
                                             tint = EditorialGold,
                                             modifier = Modifier.size(14.dp),
@@ -359,7 +350,7 @@ fun JarvisChatScreen(
                             modifier = Modifier.testTag("chat_stop_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.StopCircle,
+                                imageVector = AlienIcons.HaltCore,
                                 contentDescription = stringResource(R.string.cd_stop_action),
                                 tint = OverlordCrimson,
                                 modifier = Modifier.size(26.dp),
@@ -371,7 +362,7 @@ fun JarvisChatScreen(
                             modifier = Modifier.testTag("chat_mic_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Mic,
+                                imageVector = AlienIcons.CommsMic,
                                 contentDescription = stringResource(R.string.cd_voice_input),
                                 tint = ResearchCyan,
                                 modifier = Modifier.size(22.dp),
@@ -414,7 +405,7 @@ fun JarvisChatScreen(
                             modifier = Modifier.testTag("chat_send_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Send,
+                                imageVector = AlienIcons.Transmit,
                                 contentDescription = stringResource(R.string.cd_send_message),
                                 tint = if (canSend) EditorialGoldOn else ArmorDisabledInk,
                                 modifier = Modifier.size(20.dp),

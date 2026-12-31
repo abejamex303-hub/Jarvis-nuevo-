@@ -19,11 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +44,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.LibraryBookInfo
 import com.example.core.Retrieval
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.BookCoverThumbnail
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.GradientPrimaryButton
@@ -63,10 +59,10 @@ import com.example.ui.theme.ResearchCyan
 import com.example.ui.theme.SurfaceCardSolid
 
 private val VaultPalettes = listOf(
-    Color(0xFF24143B) to Color(0xFFB438FF),
-    Color(0xFF17182B) to Color(0xFF7AD8FF),
-    Color(0xFF2D1022) to Color(0xFFFF274E),
-    Color(0xFF112627) to Color(0xFF32F0B4),
+    Color(0xFF0A242B) to Color(0xFF00E6AE),
+    Color(0xFF0E1F2E) to Color(0xFF42C8FF),
+    Color(0xFF280D1B) to Color(0xFFFF2F5E),
+    Color(0xFF0C2621) to Color(0xFF6AFFDA),
 )
 
 @Composable
@@ -94,7 +90,7 @@ fun LibraryScreen(
             item {
                 val shape = CutCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 4.dp, bottomStart = 4.dp)
                 val previewPainter = if (LocalInspectionMode.current) {
-                    painterResource(R.drawable.img_decepticon_vault_1798667554497)
+                    painterResource(R.drawable.img_alien_vault_1798687845555)
                 } else {
                     null
                 }
@@ -117,8 +113,8 @@ fun LibraryScreen(
                         },
                 ) {
                     AsyncImage(
-                        model = R.drawable.img_decepticon_vault_1798667554497,
-                        contentDescription = "Bóveda de archivos",
+                        model = R.drawable.img_alien_vault_1798687845555,
+                        contentDescription = "Cámara de archivos alienígena",
                         placeholder = previewPainter,
                         error = previewPainter,
                         contentScale = ContentScale.Crop,
@@ -141,7 +137,7 @@ fun LibraryScreen(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        SectionEyebrow("BÓVEDA DE REFERENCIA", accent = EditorialGold)
+                        SectionEyebrow("CÁMARA DE ARCHIVOS", accent = EditorialGold)
                         Text(
                             text = "Tu Biblioteca\nde manuales",
                             style = MaterialTheme.typography.headlineMedium,
@@ -155,7 +151,7 @@ fun LibraryScreen(
                         Spacer(Modifier.height(4.dp))
                         GradientPrimaryButton(
                             text = if (libraryBusy) "IMPORTANDO..." else "IMPORTAR DOCUMENTOS",
-                            icon = Icons.Outlined.UploadFile,
+                            icon = AlienIcons.BeamUpload,
                             enabled = !libraryBusy,
                             onClick = onImportBooks,
                             modifier = Modifier.testTag("import_books_button"),
@@ -169,7 +165,7 @@ fun LibraryScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchChange,
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ResearchCyan) },
+                        leadingIcon = { Icon(AlienIcons.Scanner, contentDescription = null, tint = ResearchCyan) },
                         label = { Text("Probar búsqueda en tus documentos") },
                         singleLine = true,
                         shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
@@ -252,7 +248,7 @@ fun LibraryScreen(
                             }
                             IconButton(onClick = { onRemoveBook(book.id) }) {
                                 Icon(
-                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    imageVector = AlienIcons.Purge,
                                     contentDescription = stringResource(R.string.cd_remove_book),
                                     tint = OverlordCrimson,
                                     modifier = Modifier.size(20.dp),
@@ -277,7 +273,7 @@ fun LibraryScreen(
                                 border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.45f)),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                    imageVector = AlienIcons.Archive,
                                     contentDescription = null,
                                     tint = ResearchCyan,
                                     modifier = Modifier

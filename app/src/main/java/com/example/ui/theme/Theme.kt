@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val ColorMixHighest = Color(0xFF271D40)
+private val ColorMixHighest = Color(0xFF15303A)
 
 private val JarvisDarkColorScheme = darkColorScheme(
     primary = EditorialGold,

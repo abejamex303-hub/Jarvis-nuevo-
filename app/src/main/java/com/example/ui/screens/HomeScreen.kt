@@ -21,24 +21,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.ManualProject
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.ApprovalPill
 import com.example.ui.components.CyberWarlordCrest
 import com.example.ui.components.EditorialCard
@@ -95,6 +90,17 @@ fun HomeScreen(
     onDeleteManual: (ManualProject) -> Unit,
     onOpenLibrary: () -> Unit,
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredManuals = remember(manuals, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) manuals
+        else manuals.filter { m ->
+            m.displayTitle.lowercase().contains(q) ||
+                m.idea.lowercase().contains(q) ||
+                m.chapters.any { it.title.lowercase().contains(q) }
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
@@ -126,7 +132,7 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "NÚCLEO DE ASALTO EDITORIAL",
+                                text = "IA DE NAVE ALIENÍGENA · ENLACE ORBITAL",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EditorialGold,
                             )
@@ -165,10 +171,10 @@ fun HomeScreen(
                                 maxLines = 1,
                             )
                             Icon(
-                                imageVector = Icons.Outlined.Tune,
+                                imageVector = AlienIcons.Calibration,
                                 contentDescription = "Configurar motores de IA",
                                 tint = badgeColor,
-                                modifier = Modifier.size(13.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                     }
@@ -179,7 +185,7 @@ fun HomeScreen(
             item {
                 val heroShape = CutCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 4.dp, bottomStart = 4.dp)
                 val previewPainter = if (LocalInspectionMode.current) {
-                    painterResource(R.drawable.img_decepticon_hero_1798667556545)
+                    painterResource(R.drawable.img_alien_bridge_hero_1798687844630)
                 } else {
                     null
                 }
@@ -206,8 +212,8 @@ fun HomeScreen(
                         },
                 ) {
                     AsyncImage(
-                        model = R.drawable.img_decepticon_hero_1798667556545,
-                        contentDescription = "Núcleo JARVIS 4.0",
+                        model = R.drawable.img_alien_bridge_hero_1798687844630,
+                        contentDescription = "Puente de mando de la nave alienígena JARVIS 4.0",
                         placeholder = previewPainter,
                         error = previewPainter,
                         contentScale = ContentScale.Crop,
@@ -248,11 +254,40 @@ fun HomeScreen(
                         Spacer(Modifier.height(4.dp))
                         GradientPrimaryButton(
                             text = "CREAR MANUAL AUTÓNOMO",
-                            icon = Icons.Outlined.AutoAwesome,
+                            icon = AlienIcons.ReactorFilled,
                             onClick = { onCreateManual("") },
                             modifier = Modifier.testTag("create_manual_cta"),
                         )
                     }
+                }
+            }
+
+            // Alien starship orbital telemetry strip
+            item {
+                val linkOk = primaryAvailable || engineUsesSecondary
+                val linkColor = if (linkOk) EditorialGold else OverlordCrimson
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TelemetryCell(
+                        label = "MANUALES",
+                        value = "${manuals.size}",
+                        accent = EditorialGold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TelemetryCell(
+                        label = "ARCHIVOS",
+                        value = "$libraryCount",
+                        accent = ResearchCyan,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TelemetryCell(
+                        label = "ENLACE",
+                        value = if (linkOk) "ESTABLE" else "PENDIENTE",
+                        accent = linkColor,
+                        modifier = Modifier.weight(1.25f),
+                    )
                 }
             }
 
@@ -267,13 +302,13 @@ fun HomeScreen(
                                 .padding(horizontal = 12.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TimelineNode(Icons.Outlined.Public, "Investiga", ResearchCyan, Modifier.weight(1f))
+                            TimelineNode(AlienIcons.OrbitalScan, "Investiga", ResearchCyan, Modifier.weight(1f))
                             TimelineConnector()
-                            TimelineNode(Icons.Outlined.EditNote, "Redacta", EditorialGold, Modifier.weight(1f))
+                            TimelineNode(AlienIcons.GlyphStylus, "Redacta", EditorialGold, Modifier.weight(1f))
                             TimelineConnector()
-                            TimelineNode(Icons.Outlined.CheckCircle, "Apruebas", ApprovedLime, Modifier.weight(1f))
+                            TimelineNode(AlienIcons.SealCheck, "Apruebas", ApprovedLime, Modifier.weight(1f))
                             TimelineConnector()
-                            TimelineNode(Icons.Outlined.PictureAsPdf, "Maqueta", OverlordCrimson, Modifier.weight(1f))
+                            TimelineNode(AlienIcons.HoloScroll, "Maqueta", OverlordCrimson, Modifier.weight(1f))
                         }
                     }
                 }
@@ -305,7 +340,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                imageVector = AlienIcons.Archive,
                                 contentDescription = null,
                                 tint = ResearchCyan,
                                 modifier = Modifier.size(22.dp),
@@ -328,7 +363,7 @@ fun HomeScreen(
                             )
                         }
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            imageVector = AlienIcons.VectorForward,
                             contentDescription = null,
                             tint = ResearchCyan,
                             modifier = Modifier.size(18.dp),
@@ -342,8 +377,24 @@ fun HomeScreen(
                 SectionEyebrow(
                     text = if (manuals.isEmpty()) "IDEAS PARA EMPEZAR" else "TU ESTANTERÍA",
                     accent = EditorialGold,
-                    trailing = if (manuals.isNotEmpty()) "${manuals.size} manual(es)" else "Toca una para iniciar",
+                    trailing = if (manuals.isNotEmpty()) "${filteredManuals.size} / ${manuals.size} manual(es)" else "Toca una para iniciar",
                 )
+            }
+
+            if (manuals.size >= 2) {
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        leadingIcon = { Icon(AlienIcons.Scanner, contentDescription = null, tint = ResearchCyan) },
+                        label = { Text("Filtrar manuales por título o tema") },
+                        singleLine = true,
+                        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_manuals_search_input"),
+                    )
+                }
             }
 
             if (manuals.isEmpty()) {
@@ -369,7 +420,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                imageVector = AlienIcons.VectorForward,
                                 contentDescription = null,
                                 tint = EditorialGold.copy(alpha = 0.8f),
                                 modifier = Modifier.size(18.dp),
@@ -377,8 +428,19 @@ fun HomeScreen(
                         }
                     }
                 }
+            } else if (filteredManuals.isEmpty()) {
+                item {
+                    EditorialCard(cornerRadius = 16.dp) {
+                        Text(
+                            text = "Ningún manual coincide con \"$searchQuery\".",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(18.dp),
+                        )
+                    }
+                }
             } else {
-                itemsIndexed(manuals, key = { _, m -> m.id }) { _, manual ->
+                itemsIndexed(filteredManuals, key = { _, m -> m.id }) { _, manual ->
                     EditorialCard(
                         cornerRadius = 20.dp,
                         modifier = Modifier
@@ -414,8 +476,11 @@ fun HomeScreen(
                                     Spacer(Modifier.width(8.dp))
                                     ApprovalPill(isApproved = manual.isFullyApproved)
                                 }
+                                val imgLabel = if (manual.illustratedChapters > 0) {
+                                    " · ${manual.illustratedChapters}/${manual.chapters.size} img"
+                                } else ""
                                 Text(
-                                    text = "${manual.chapters.size} caps. · ${manual.totalWords} palabras · ${manual.layout.preset.label}",
+                                    text = "${manual.chapters.size} caps.$imgLabel · ${manual.totalWords} pal. · ${manual.layout.preset.label}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -433,7 +498,7 @@ fun HomeScreen(
                                 ) {
                                     IconButton(onClick = { onDuplicateManual(manual) }) {
                                         Icon(
-                                            imageVector = Icons.Outlined.ContentCopy,
+                                            imageVector = AlienIcons.Clone,
                                             contentDescription = "Duplicar manual",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
@@ -441,7 +506,7 @@ fun HomeScreen(
                                     }
                                     IconButton(onClick = { onDeleteManual(manual) }) {
                                         Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            imageVector = AlienIcons.Purge,
                                             contentDescription = "Eliminar manual",
                                             tint = OverlordCrimson,
                                             modifier = Modifier.size(19.dp),
@@ -521,6 +586,52 @@ private fun TimelineNode(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun TelemetryCell(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val cellShape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 2.dp, bottomStart = 2.dp)
+    Box(
+        modifier = modifier
+            .clip(cellShape)
+            .background(SurfaceCardSolid.copy(alpha = 0.86f))
+            .border(0.9.dp, accent.copy(alpha = 0.42f), cellShape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CutCornerShape(2.dp))
+                        .background(accent),
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = accent,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

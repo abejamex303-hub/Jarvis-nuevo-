@@ -101,6 +101,18 @@ enum class LayoutPreset(
         tipBgHex = 0xFFF3F3F5,
         warnBgHex = 0xFFEFEFF2,
     ),
+    XENOTECH(
+        label = "Nave Alienígena",
+        subtitle = "Portada obsidiana-teal y bio-esmeralda con páginas limpias para impresión.",
+        pageBgHex = 0xFFF7FCFA,
+        coverBgHex = 0xFF040C10,
+        primaryHex = 0xFF0A2A33,
+        accentHex = 0xFF00B88A,
+        inkHex = 0xFF102026,
+        mutedHex = 0xFF4D6B73,
+        tipBgHex = 0xFFE4F7F2,
+        warnBgHex = 0xFFFFECF1,
+    ),
 }
 
 enum class PageSizeOption(val label: String, val widthPt: Int, val heightPt: Int) {
@@ -137,9 +149,11 @@ data class ManualChapter(
     val body: String = "",
     val previousBody: String? = null,
     val status: ChapterStatus = ChapterStatus.EMPTY,
+    val imagePath: String? = null,
 ) {
     val wordCount: Int get() = BookText.countWords(body)
     val verifyFlags: Int get() = BookText.countVerifyFlags(body)
+    val hasImage: Boolean get() = !imagePath.isNullOrBlank()
 }
 
 data class LayoutOptions(
@@ -150,6 +164,7 @@ data class LayoutOptions(
     val includeCallouts: Boolean = true,
     val includeSources: Boolean = true,
     val includeEditorialSummary: Boolean = true,
+    val includeChapterImages: Boolean = true,
 )
 
 data class ManualProject(
@@ -175,6 +190,7 @@ data class ManualProject(
     val totalVerifyFlags: Int get() = chapters.sumOf { it.verifyFlags }
     val draftedChapters: Int get() = chapters.count { it.body.isNotBlank() }
     val approvedChapters: Int get() = chapters.count { it.status == ChapterStatus.APPROVED }
+    val illustratedChapters: Int get() = chapters.count { it.hasImage }
     val isReadyForApproval: Boolean get() = chapters.isNotEmpty() && draftedChapters == chapters.size
     val isFullyApproved: Boolean get() = chapters.isNotEmpty() && approvedChapters == chapters.size
     val displayTitle: String

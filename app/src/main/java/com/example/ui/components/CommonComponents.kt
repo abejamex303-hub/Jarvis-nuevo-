@@ -65,7 +65,7 @@ import com.example.ui.theme.SurfaceOutlineBright
 import com.example.ui.theme.VerifyAmber
 import com.example.ui.theme.VerifyAmberContainer
 
-/** Full-screen dark cyber-armor backdrop with energon violet nebula, hexagonal mesh, diagonal armor conduits, and scanlines. */
+/** Full-screen dark alien starship bridge backdrop with deep-space starfield, curved hull ribs, bio-plasma glow, and holographic scanlines. */
 @Composable
 fun AmbientEditorialBackdrop(
     modifier: Modifier = Modifier,
@@ -76,91 +76,88 @@ fun AmbientEditorialBackdrop(
             .fillMaxSize()
             .background(ObsidianCanvas)
             .drawBehind {
-                // Electric energon violet nebula upper-left
+                // Bio-emerald core reactor wash upper-right
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowViolet, Color.Transparent),
-                        center = Offset(size.width * 0.16f, size.height * 0.08f),
-                        radius = size.width * 0.96f,
+                        center = Offset(size.width * 0.86f, size.height * 0.14f),
+                        radius = size.width * 0.92f,
                     ),
-                    radius = size.width * 0.96f,
-                    center = Offset(size.width * 0.16f, size.height * 0.08f),
+                    radius = size.width * 0.92f,
+                    center = Offset(size.width * 0.86f, size.height * 0.14f),
                 )
-                // Menacing crimson optic glow upper-right
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(GlowCrimson, Color.Transparent),
-                        center = Offset(size.width * 0.92f, size.height * 0.18f),
-                        radius = size.width * 0.62f,
-                    ),
-                    radius = size.width * 0.62f,
-                    center = Offset(size.width * 0.92f, size.height * 0.18f),
-                )
-                // Deep violet core energy wash bottom-right
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(GlowViolet.copy(alpha = 0.28f), Color.Transparent),
-                        center = Offset(size.width * 0.85f, size.height * 0.86f),
-                        radius = size.width * 0.82f,
-                    ),
-                    radius = size.width * 0.82f,
-                    center = Offset(size.width * 0.85f, size.height * 0.86f),
-                )
-                // Subtle cold steel sensor wash bottom-left
+                // Cold astral viewport nebula upper-left
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GlowCyan, Color.Transparent),
-                        center = Offset(size.width * 0.12f, size.height * 0.78f),
+                        center = Offset(size.width * 0.12f, size.height * 0.16f),
+                        radius = size.width * 0.82f,
+                    ),
+                    radius = size.width * 0.82f,
+                    center = Offset(size.width * 0.12f, size.height * 0.16f),
+                )
+                // Distant crimson hull alert wash bottom-right
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(GlowCrimson, Color.Transparent),
+                        center = Offset(size.width * 0.88f, size.height * 0.86f),
                         radius = size.width * 0.65f,
                     ),
                     radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.12f, size.height * 0.78f),
+                    center = Offset(size.width * 0.88f, size.height * 0.86f),
                 )
-                // Subtle angled Cybertronian diamond/hex lattice lines
-                val latticeColor = SurfaceOutlineBright.copy(alpha = 0.045f)
-                val step = 54.dp.toPx()
-                var offset = -size.height
-                while (offset < size.width + size.height) {
-                    drawLine(
-                        color = latticeColor,
-                        start = Offset(offset, 0f),
-                        end = Offset(offset + size.height * 0.58f, size.height),
-                        strokeWidth = 0.9f,
-                    )
-                    drawLine(
-                        color = latticeColor,
-                        start = Offset(offset, 0f),
-                        end = Offset(offset - size.height * 0.58f, size.height),
-                        strokeWidth = 0.9f,
-                    )
-                    offset += step
+                // Subtle deep-space starfield specks (deterministic positions)
+                val starColor = Color(0xFFD8FFF7)
+                var i = 0
+                while (i < 42) {
+                    val sx = ((i * 197 + 43) % 1000) / 1000f * size.width
+                    val sy = ((i * 313 + 71) % 1000) / 1000f * size.height
+                    val sr = if (i % 7 == 0) 1.6f else 1.0f
+                    val sa = if (i % 5 == 0) 0.28f else 0.12f
+                    drawCircle(starColor.copy(alpha = sa), radius = sr, center = Offset(sx, sy))
+                    i++
                 }
-                // Faint horizontal HUD scanlines
-                val scanColor = Color.White.copy(alpha = 0.016f)
+                // Curved biomechanical orbital hull bulkhead arcs framing the bridge
+                val ribStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4f)
+                drawCircle(
+                    color = SurfaceOutlineBright.copy(alpha = 0.08f),
+                    radius = size.width * 1.18f,
+                    center = Offset(size.width * 1.42f, size.height * 0.5f),
+                    style = ribStroke,
+                )
+                drawCircle(
+                    color = EditorialGold.copy(alpha = 0.09f),
+                    radius = size.width * 1.14f,
+                    center = Offset(-size.width * 0.42f, size.height * 0.48f),
+                    style = ribStroke,
+                )
+                // Subtle orbital telemetry range ring upper-center
+                drawCircle(
+                    color = EditorialGold.copy(alpha = 0.06f),
+                    radius = size.width * 0.46f,
+                    center = Offset(size.width * 0.5f, size.height * 0.10f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
+                )
+                // Faint holographic scanlines
+                val scanColor = Color(0xFF7DFFE6).copy(alpha = 0.018f)
                 val scanStep = 6.dp.toPx()
                 var y = 0f
                 while (y < size.height) {
                     drawLine(scanColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
                     y += scanStep
                 }
-                // Sharp glowing energon armor seam conduits
-                drawLine(
-                    color = EditorialGold.copy(alpha = 0.18f),
-                    start = Offset(0f, size.height * 0.22f),
-                    end = Offset(size.width * 0.34f, 0f),
-                    strokeWidth = 2f,
-                )
-                drawLine(
-                    color = SurfaceOutlineBright.copy(alpha = 0.12f),
-                    start = Offset(0f, size.height * 0.235f),
-                    end = Offset(size.width * 0.36f, 0f),
-                    strokeWidth = 1f,
-                )
+                // Glowing alien energy conduit traces
                 drawLine(
                     color = EditorialGold.copy(alpha = 0.16f),
-                    start = Offset(size.width * 0.66f, size.height),
-                    end = Offset(size.width, size.height * 0.72f),
-                    strokeWidth = 2.2f,
+                    start = Offset(0f, size.height * 0.18f),
+                    end = Offset(size.width * 0.24f, 0f),
+                    strokeWidth = 1.8f,
+                )
+                drawLine(
+                    color = ResearchCyan.copy(alpha = 0.14f),
+                    start = Offset(size.width * 0.72f, size.height),
+                    end = Offset(size.width, size.height * 0.76f),
+                    strokeWidth = 1.8f,
                 )
             },
     ) {
@@ -168,72 +165,77 @@ fun AmbientEditorialBackdrop(
     }
 }
 
-/** Original angular faceted mecha-warlord shield crest with glowing energon core. */
+/** Original orbital alien-ship AI core emblem with intersecting containment rings and crimson sensor spark. */
 @Composable
 fun CyberWarlordCrest(
     modifier: Modifier = Modifier,
     accentColor: Color = EditorialGold,
-    eyeColor: Color = Color(0xFFFF274E),
+    eyeColor: Color = Color(0xFFFF2F5E),
 ) {
     androidx.compose.foundation.Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
+        val cy = h / 2f
+        val r = minOf(w, h) * 0.44f
 
-        // Outer angular crown shield silhouette
-        val shield = Path().apply {
-            moveTo(cx - w * 0.44f, h * 0.12f)
-            lineTo(cx - w * 0.18f, h * 0.24f)
-            lineTo(cx, h * 0.04f)
-            lineTo(cx + w * 0.18f, h * 0.24f)
-            lineTo(cx + w * 0.44f, h * 0.12f)
-            lineTo(cx + w * 0.36f, h * 0.62f)
-            lineTo(cx, h * 0.96f)
-            lineTo(cx - w * 0.36f, h * 0.62f)
-            close()
-        }
-        drawPath(
-            path = shield,
-            brush = Brush.verticalGradient(
-                listOf(Color(0xFF281A45), ObsidianCanvas),
+        // Outer dreadnought crescent halo
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accentColor.copy(alpha = 0.38f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = r * 1.25f,
             ),
+            radius = r * 1.25f,
+            center = Offset(cx, cy),
         )
-        drawPath(
-            path = shield,
-            brush = Brush.verticalGradient(
-                listOf(SurfaceOutlineBright, accentColor, EditorialGoldDeep),
+
+        // Tilted orbital containment ring 1
+        drawOval(
+            color = SurfaceOutlineBright.copy(alpha = 0.85f),
+            topLeft = Offset(cx - r * 1.05f, cy - r * 0.44f),
+            size = androidx.compose.ui.geometry.Size(r * 2.1f, r * 0.88f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = (r * 0.11f).coerceAtLeast(1.3f)),
+        )
+        // Tilted orbital containment ring 2 (rotated via drawContext)
+        drawContext.canvas.save()
+        drawContext.canvas.translate(cx, cy)
+        drawContext.canvas.rotate(58f)
+        drawOval(
+            color = accentColor,
+            topLeft = Offset(-r * 1.02f, -r * 0.40f),
+            size = androidx.compose.ui.geometry.Size(r * 2.04f, r * 0.80f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = (r * 0.11f).coerceAtLeast(1.3f)),
+        )
+        drawContext.canvas.rotate(-116f)
+        drawOval(
+            color = ResearchCyan.copy(alpha = 0.78f),
+            topLeft = Offset(-r * 1.02f, -r * 0.40f),
+            size = androidx.compose.ui.geometry.Size(r * 2.04f, r * 0.80f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = (r * 0.09f).coerceAtLeast(1.1f)),
+        )
+        drawContext.canvas.restore()
+
+        // Glowing central alien plasma orb + menacing crimson aperture spark
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White, accentColor, Color(0xFF004038)),
+                center = Offset(cx, cy),
+                radius = r * 0.56f,
             ),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.065f).coerceAtLeast(1.4f)),
+            radius = r * 0.56f,
+            center = Offset(cx, cy),
         )
-
-        // Central ridge chevron
-        val centerRidge = Path().apply {
-            moveTo(cx, h * 0.16f)
-            lineTo(cx + w * 0.12f, h * 0.42f)
-            lineTo(cx, h * 0.80f)
-            lineTo(cx - w * 0.12f, h * 0.42f)
-            close()
-        }
-        drawPath(
-            path = centerRidge,
-            color = accentColor.copy(alpha = 0.28f),
+        drawCircle(
+            color = eyeColor,
+            radius = (r * 0.22f).coerceAtLeast(1.8f),
+            center = Offset(cx, cy),
         )
-
-        // Twin slanted crimson predator optics
-        val leftEye = Path().apply {
-            moveTo(cx - w * 0.29f, h * 0.42f)
-            lineTo(cx - w * 0.09f, h * 0.50f)
-            lineTo(cx - w * 0.24f, h * 0.56f)
-            close()
-        }
-        val rightEye = Path().apply {
-            moveTo(cx + w * 0.29f, h * 0.42f)
-            lineTo(cx + w * 0.09f, h * 0.50f)
-            lineTo(cx + w * 0.24f, h * 0.56f)
-            close()
-        }
-        drawPath(leftEye, color = eyeColor)
-        drawPath(rightEye, color = eyeColor)
+        drawCircle(
+            color = Color.White,
+            radius = (r * 0.08f).coerceAtLeast(1.0f),
+            center = Offset(cx - r * 0.06f, cy - r * 0.06f),
+        )
     }
 }
 

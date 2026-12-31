@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.AiSkill
 import com.example.core.AiSkillsStore
 import com.example.core.AppTab
+import com.example.core.ChapterImageEngine
+import com.example.core.ChapterImageStyle
 import com.example.core.ChapterStatus
 import com.example.core.ChatMessage
 import com.example.core.EnhanceMode
@@ -18,11 +20,13 @@ import com.example.core.LibraryBookInfo
 import com.example.core.LibraryManager
 import com.example.core.MAX_SKILL_CHARS
 import com.example.core.ManualChapter
+import com.example.core.ManualExporter
 import com.example.core.ManualProject
 import com.example.core.ManualRepository
 import com.example.core.ManualSource
 import com.example.core.ManualTone
 import com.example.core.PdfTypesetter
+import com.example.core.PhoneAssistantExecutor
 import com.example.core.PipelinePhase
 import com.example.core.PipelineState
 import com.example.core.Retrieval
@@ -31,6 +35,8 @@ import com.example.core.SecondaryAiConfig
 import com.example.core.SecondaryAiStore
 import com.example.core.SkillScope
 import com.example.core.StudioStep
+import com.example.core.VoiceCommand
+import com.example.core.VoiceCommandParser
 import com.example.core.VoiceController
 import com.example.core.describeAiError
 import kotlinx.coroutines.CancellationException
@@ -54,6 +60,9 @@ data class AppUiState(
     val activeChapterIndex: Int = 0,
     val pipeline: PipelineState = PipelineState(),
     val chapterBusyId: String? = null,
+    val chapterImageBusyId: String? = null,
+    val batchImagesBusy: Boolean = false,
+    val selectedImageStyle: ChapterImageStyle = ChapterImageStyle.EDITORIAL,
     val libraryBooks: List<LibraryBookInfo> = emptyList(),
     val useLibraryInChat: Boolean = true,
     val librarySearchQuery: String = "",
@@ -64,6 +73,12 @@ data class AppUiState(
     val chatStatus: String = "MENTE MAESTRA EN LÍNEA",
     val ttsEnabled: Boolean = true,
     val isListening: Boolean = false,
+    val alexaModeEnabled: Boolean = false,
+    val voiceRms: Float = 0f,
+    val voicePartialText: String = "",
+    val voiceOverlayVisible: Boolean = false,
+    val voiceLastCommand: String? = null,
+    val showVoiceHelp: Boolean = false,
     val generatedPdfFile: File? = null,
     val generatedPdfPages: Int = 0,
     val pdfPreviewBitmaps: List<Bitmap> = emptyList(),
@@ -76,7 +91,7 @@ data class AppUiState(
     val testingSecondary: Boolean = false,
     val secondaryTestStatus: String? = null,
     val secondaryTestSuccess: Boolean? = null,
-    val lastUsedEngine: String = "DeepSeek",
+    val lastUsedEngine: String = "Groq",
 )
 
 class JarvisViewModel(application: Application) : AndroidViewModel(application) {
@@ -86,6 +101,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     private val skillsStore = AiSkillsStore(application)
     private val secondaryClient = SecondaryAiClient()
     private val aiEngine = JarvisAiEngine(secondaryClient)
+    private val imageEngine = ChapterImageEngine(application, secondaryClient)
     private val voice = VoiceController(application)
 
     private var pipelineJob: Job? = null
@@ -100,11 +116,12 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val loadedConfig = secondaryStore.load()
         val loadedKeys = secondaryStore.loadKeysByFamily()
         val loadedSkills = skillsStore.load()
+        secondaryClient.attachKeyStore(secondaryStore)
         val loadedChat = repository.loadChatHistory().ifEmpty {
             listOf(
                 ChatMessage(
                     isJarvis = true,
-                    text = "Bienvenido. Soy JARVIS 4.0. Podés usar DeepSeek o tu propia clave de Gemini para redactar manuales sin límite fijo de palabras, retomar donde quedaron, aplicar tus habilidades y maquetar el PDF automáticamente. ¿Qué manual creamos hoy?",
+                    text = "Bienvenido. Soy JARVIS 4.0. Podés usar Groq Gratis (sin tarjeta) o tu clave de Gemini para redactar manuales sin límite de palabras, retomar donde quedaron y maquetar el PDF automáticamente. ¿Qué manual creamos hoy?",
                 ),
             )
         }
@@ -195,7 +212,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     "CONFIGURÁ TU CLAVE DE IA"
                 },
-                secondaryTestStatus = "Clave de ${if (family == "GEMINI") "Gemini" else "DeepSeek"} eliminada del dispositivo.",
+                secondaryTestStatus = "Clave de ${if (family == "GEMINI") "Gemini" else "Groq"} eliminada del dispositivo.",
                 secondaryTestSuccess = null,
             )
         }
@@ -458,7 +475,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val aiConfig = _uiState.value.secondaryConfig
         val activeSkills = _uiState.value.skills
         if (!aiConfig.isConfigured) {
-            val msg = "Configurá tu clave API de DeepSeek o Gemini para generar o retomar este manual."
+            val msg = "Configurá tu clave gratis de Groq o Gemini para generar o retomar este manual."
             _uiState.update {
                 it.copy(
                     pipeline = PipelineState(
@@ -744,6 +761,23 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(activeChapterIndex = nextIdx) }
     }
 
+    fun moveChapter(index: Int, delta: Int) {
+        val manual = _uiState.value.activeManual
+        val target = index + delta
+        if (index !in manual.chapters.indices || target !in manual.chapters.indices) return
+        val list = manual.chapters.toMutableList()
+        val moved = list.removeAt(index)
+        list.add(target, moved)
+        persistActive(manual.copy(chapters = list, approvedAt = null))
+        _uiState.update {
+            it.copy(
+                activeChapterIndex = target,
+                pdfPreviewBitmaps = emptyList(),
+                generatedPdfPages = 0,
+            )
+        }
+    }
+
     fun toggleChapterApproved(index: Int) {
         val manual = _uiState.value.activeManual
         if (index !in manual.chapters.indices) return
@@ -779,7 +813,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
         val aiConfig = _uiState.value.secondaryConfig
         if (!aiConfig.isConfigured) {
-            showMessage("Configurá tu clave API de DeepSeek o Gemini en los ajustes de IA.")
+            showMessage("Configurá tu clave gratis de Groq o Gemini en los ajustes de IA.")
             openAiEngineDialog()
             return
         }
@@ -819,7 +853,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         val ch = manual.chapters[index]
         val aiConfig = _uiState.value.secondaryConfig
         if (!aiConfig.isConfigured) {
-            showMessage("Configurá tu clave API de DeepSeek o Gemini en los ajustes de IA.")
+            showMessage("Configurá tu clave gratis de Groq o Gemini en los ajustes de IA.")
             openAiEngineDialog()
             return
         }
@@ -858,6 +892,101 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(chapterBusyId = null) }
             }
         }
+    }
+
+    fun selectImageStyle(style: ChapterImageStyle) {
+        _uiState.update { it.copy(selectedImageStyle = style) }
+    }
+
+    fun generateChapterImage(index: Int) {
+        val state = _uiState.value
+        val manual = state.activeManual
+        if (index !in manual.chapters.indices || state.chapterImageBusyId != null || state.batchImagesBusy) return
+        val ch = manual.chapters[index]
+        val style = state.selectedImageStyle
+        val aiConfig = state.secondaryConfig.takeIf { it.isConfigured }
+        viewModelScope.launch {
+            _uiState.update { it.copy(chapterImageBusyId = ch.id) }
+            try {
+                val path = imageEngine.generateChapterImage(manual, ch, style, aiConfig)
+                val latest = _uiState.value.activeManual
+                val list = latest.chapters.toMutableList()
+                val targetIdx = list.indexOfFirst { it.id == ch.id }
+                if (targetIdx >= 0) {
+                    list[targetIdx] = list[targetIdx].copy(imagePath = path)
+                    withContext(Dispatchers.IO) { persistActive(latest.copy(chapters = list)) }
+                }
+                showMessage("Imagen generada para «${ch.title.ifBlank { "Capítulo ${index + 1}" }}».")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Chapter image generation failed", e)
+                showMessage(e.localizedMessage ?: "No se pudo generar la imagen.")
+            } finally {
+                _uiState.update { it.copy(chapterImageBusyId = null) }
+            }
+        }
+    }
+
+    fun generateAllChapterImages() {
+        val state = _uiState.value
+        val manual = state.activeManual
+        if (state.batchImagesBusy || state.chapterImageBusyId != null || manual.chapters.isEmpty()) return
+        val pendingIds = manual.chapters.filter { !it.hasImage }.map { it.id }
+        if (pendingIds.isEmpty()) {
+            showMessage("Todos los capítulos ya tienen imagen.")
+            return
+        }
+        val style = state.selectedImageStyle
+        val aiConfig = state.secondaryConfig.takeIf { it.isConfigured }
+        viewModelScope.launch {
+            _uiState.update { it.copy(batchImagesBusy = true) }
+            var okCount = 0
+            try {
+                for (chId in pendingIds) {
+                    val currentManual = _uiState.value.activeManual
+                    val idx = currentManual.chapters.indexOfFirst { it.id == chId }
+                    if (idx < 0) continue
+                    val ch = currentManual.chapters[idx]
+                    _uiState.update { it.copy(chapterImageBusyId = ch.id) }
+                    try {
+                        val path = imageEngine.generateChapterImage(currentManual, ch, style, aiConfig)
+                        val latest = _uiState.value.activeManual
+                        val list = latest.chapters.toMutableList()
+                        val targetIdx = list.indexOfFirst { it.id == ch.id }
+                        if (targetIdx >= 0) {
+                            list[targetIdx] = list[targetIdx].copy(imagePath = path)
+                            withContext(Dispatchers.IO) { persistActive(latest.copy(chapters = list)) }
+                        }
+                        okCount++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Batch image failed for ${ch.title}: ${e.message}")
+                    }
+                }
+                if (okCount == pendingIds.size) {
+                    showMessage("¡Listo! Se generaron $okCount ilustraciones.")
+                } else if (okCount > 0) {
+                    showMessage("Se generaron $okCount de ${pendingIds.size} imágenes. Podés reintentar las faltantes.")
+                } else {
+                    showMessage("No se pudieron generar las imágenes. Revisá tu conexión.")
+                }
+            } finally {
+                _uiState.update { it.copy(chapterImageBusyId = null, batchImagesBusy = false) }
+            }
+        }
+    }
+
+    fun removeChapterImage(index: Int) {
+        val manual = _uiState.value.activeManual
+        if (index !in manual.chapters.indices) return
+        val ch = manual.chapters[index]
+        imageEngine.deleteImage(ch.imagePath)
+        val list = manual.chapters.toMutableList()
+        list[index] = ch.copy(imagePath = null)
+        persistActive(manual.copy(chapters = list))
+        showMessage("Imagen eliminada del capítulo.")
     }
 
     fun addSource(title: String, url: String) {
@@ -988,6 +1117,27 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun saveMarkdownToUri(destination: Uri) {
+        val manual = _uiState.value.activeManual
+        if (manual.chapters.isEmpty()) {
+            showMessage("Todavía no hay capítulos para exportar.")
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val markdown = ManualExporter.toMarkdown(manual)
+                val resolver = getApplication<Application>().contentResolver
+                resolver.openOutputStream(destination)?.use { out ->
+                    out.write(markdown.toByteArray(Charsets.UTF_8))
+                } ?: error("No se pudo escribir en el destino elegido.")
+                showMessage("Manual exportado en formato Markdown (.md).")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to export Markdown", e)
+                showMessage("No se pudo guardar el archivo Markdown en esa ubicación.")
+            }
+        }
+    }
+
     // ---- LIBRARY MANAGEMENT ----
 
     fun importBooks(uris: List<Uri>) {
@@ -1069,7 +1219,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         if (prompt.isEmpty() || _uiState.value.chatBusy) return
         val aiConfig = _uiState.value.secondaryConfig
         if (!aiConfig.isConfigured) {
-            showMessage("Configurá tu clave API de DeepSeek o Gemini para usar el chat.")
+            showMessage("Configurá tu clave gratis de Groq o Gemini para usar el chat.")
             openAiEngineDialog()
             return
         }
@@ -1126,7 +1276,13 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         chatStatus = "ACTIVO · ${aiConfig.provider.shortLabel.uppercase()}",
                     )
                 }
-                if (_uiState.value.ttsEnabled) voice.speak(finalReply)
+                if (_uiState.value.ttsEnabled) {
+                    voice.speak(finalReply) {
+                        if (_uiState.value.alexaModeEnabled && _uiState.value.voiceOverlayVisible) {
+                            startVoiceListening()
+                        }
+                    }
+                }
             } catch (e: CancellationException) {
                 _uiState.update { state ->
                     val updated = state.chatMessages.filterNot { it.id == placeholderId && it.text == "..." }
@@ -1154,25 +1310,411 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun startVoiceListening() {
+    fun startVoiceListening(fromGlobalHud: Boolean = true) {
         voice.stopAll()
-        _uiState.update { it.copy(isListening = true, chatStatus = "ESCUCHANDO...") }
+        _uiState.update {
+            it.copy(
+                isListening = true,
+                voiceRms = 0f,
+                voicePartialText = "",
+                voiceOverlayVisible = fromGlobalHud || it.voiceOverlayVisible,
+                voiceLastCommand = null,
+                showVoiceHelp = false,
+                chatStatus = "ESCUCHANDO ORDEN...",
+            )
+        }
         voice.startListening(
-            onStatus = { status -> _uiState.update { it.copy(chatStatus = status.uppercase()) } },
+            onStatus = { status ->
+                _uiState.update { it.copy(chatStatus = status.uppercase()) }
+            },
+            onPartial = { partial ->
+                _uiState.update { it.copy(voicePartialText = partial) }
+            },
+            onRms = { rms ->
+                _uiState.update { it.copy(voiceRms = rms) }
+            },
             onResult = { spoken ->
-                _uiState.update { it.copy(isListening = false, chatStatus = "ENVIANDO...") }
-                sendChatMessage(spoken)
+                _uiState.update {
+                    it.copy(
+                        isListening = false,
+                        voiceRms = 0f,
+                        voicePartialText = spoken,
+                    )
+                }
+                handleVoiceCommand(spoken)
             },
             onError = { err ->
                 _uiState.update {
                     it.copy(
                         isListening = false,
+                        voiceRms = 0f,
+                        voiceLastCommand = err,
                         chatStatus = "VOZ DETENIDA",
                         snackbarMessage = err,
                     )
                 }
             },
         )
+    }
+
+    fun executeQuickVoiceCommand(phrase: String) {
+        _uiState.update {
+            it.copy(
+                voiceOverlayVisible = true,
+                voicePartialText = phrase,
+                showVoiceHelp = false,
+            )
+        }
+        handleVoiceCommand(phrase)
+    }
+
+    fun openVoiceHelp() {
+        _uiState.update { it.copy(voiceOverlayVisible = true, showVoiceHelp = true) }
+    }
+
+    fun dismissVoiceOverlay() {
+        _uiState.update {
+            it.copy(
+                voiceOverlayVisible = false,
+                voicePartialText = "",
+                voiceLastCommand = null,
+                voiceRms = 0f,
+                showVoiceHelp = false,
+            )
+        }
+    }
+
+    fun toggleAlexaMode() {
+        val next = !_uiState.value.alexaModeEnabled
+        _uiState.update { it.copy(alexaModeEnabled = next) }
+        if (next) {
+            confirmVoiceAction("MODO ALEXA ACTIVO", "Modo Alexa activado. Te escucho después de cada respuesta.", keepOpen = true, autoListenNext = true)
+        } else {
+            voice.stopAll()
+            _uiState.update {
+                it.copy(
+                    isListening = false,
+                    voiceLastCommand = "MODO ALEXA DESACTIVADO",
+                    snackbarMessage = "Modo Alexa desactivado.",
+                )
+            }
+        }
+    }
+
+    private fun confirmVoiceAction(
+        badge: String,
+        spokenReply: String,
+        keepOpen: Boolean = false,
+        autoListenNext: Boolean = false,
+    ) {
+        _uiState.update {
+            it.copy(
+                voiceLastCommand = badge,
+                voiceOverlayVisible = keepOpen || it.voiceOverlayVisible,
+                chatStatus = badge.uppercase(),
+                snackbarMessage = spokenReply,
+            )
+        }
+        val shouldContinue = (autoListenNext || _uiState.value.alexaModeEnabled) && !keepOpen
+        val callback: (() -> Unit)? = if (shouldContinue || (autoListenNext && _uiState.value.alexaModeEnabled)) {
+            {
+                if (_uiState.value.alexaModeEnabled && _uiState.value.voiceOverlayVisible) {
+                    startVoiceListening()
+                }
+            }
+        } else null
+        if (_uiState.value.ttsEnabled) {
+            voice.speak(spokenReply, onDone = callback)
+        } else {
+            callback?.invoke()
+        }
+    }
+
+    fun handleVoiceCommand(rawText: String) {
+        val ctx = getApplication<Application>()
+        when (val cmd = VoiceCommandParser.parse(rawText)) {
+            // --- Alexa phone assistant commands ---
+            is VoiceCommand.TellTime -> {
+                confirmVoiceAction("HORA ACTUAL", PhoneAssistantExecutor.getCurrentTimeSpeech(), keepOpen = true)
+            }
+            is VoiceCommand.TellDate -> {
+                confirmVoiceAction("FECHA ACTUAL", PhoneAssistantExecutor.getCurrentDateSpeech(), keepOpen = true)
+            }
+            is VoiceCommand.TellBattery -> {
+                confirmVoiceAction("BATERÍA", PhoneAssistantExecutor.getBatterySpeech(ctx), keepOpen = true)
+            }
+            is VoiceCommand.SetAlarm -> {
+                confirmVoiceAction("ALARMA", PhoneAssistantExecutor.setAlarm(ctx, cmd.hour, cmd.minute, cmd.label))
+            }
+            is VoiceCommand.SetTimer -> {
+                confirmVoiceAction("TEMPORIZADOR", PhoneAssistantExecutor.setTimer(ctx, cmd.seconds, cmd.label))
+            }
+            is VoiceCommand.SearchWeb -> {
+                confirmVoiceAction("BÚSQUEDA WEB", PhoneAssistantExecutor.searchWeb(ctx, cmd.query))
+            }
+            is VoiceCommand.PlayMedia -> {
+                confirmVoiceAction("REPRODUCCIÓN", PhoneAssistantExecutor.playMedia(ctx, cmd.query))
+            }
+            is VoiceCommand.OpenMaps -> {
+                confirmVoiceAction("MAPA", PhoneAssistantExecutor.openMaps(ctx, cmd.place))
+            }
+            is VoiceCommand.DialNumber -> {
+                confirmVoiceAction("TELÉFONO", PhoneAssistantExecutor.openDialer(ctx, cmd.number))
+            }
+            is VoiceCommand.ShareMessage -> {
+                confirmVoiceAction("MENSAJE", PhoneAssistantExecutor.shareQuickMessage(ctx, cmd.text))
+            }
+            is VoiceCommand.OpenApp -> {
+                confirmVoiceAction("APLICACIÓN", PhoneAssistantExecutor.openApp(ctx, cmd.appName))
+            }
+            // --- Chief Editor commands ---
+            is VoiceCommand.EnhanceCurrentChapter -> {
+                val active = _uiState.value.activeManual
+                val idx = _uiState.value.activeChapterIndex
+                if (idx !in active.chapters.indices || active.chapters[idx].body.isBlank()) {
+                    confirmVoiceAction("SIN TEXTO", "El capítulo actual está vacío para editar.")
+                } else {
+                    _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.DRAFT) }
+                    enhanceChapter(idx, cmd.mode)
+                    confirmVoiceAction("EDITOR · ${cmd.mode.label.uppercase()}", "Aplicando ${cmd.mode.label.lowercase()} al capítulo ${idx + 1}.")
+                }
+            }
+            is VoiceCommand.ReadCurrentChapter -> {
+                val active = _uiState.value.activeManual
+                val idx = _uiState.value.activeChapterIndex
+                if (idx !in active.chapters.indices || active.chapters[idx].body.isBlank()) {
+                    confirmVoiceAction("SIN TEXTO", "No hay contenido en el capítulo actual para leer.")
+                } else {
+                    val ch = active.chapters[idx]
+                    _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.DRAFT, ttsEnabled = true) }
+                    repository.setTtsEnabled(true)
+                    confirmVoiceAction("LEYENDO CAP. ${idx + 1}", "${ch.title}. ${ch.body}", keepOpen = true)
+                }
+            }
+            is VoiceCommand.AddChapter -> {
+                val manual = _uiState.value.activeManual
+                val newTitle = cmd.title.ifBlank { "Nuevo capítulo ${manual.chapters.size + 1}" }
+                val next = manual.chapters + ManualChapter(title = newTitle, status = ChapterStatus.EMPTY)
+                persistActive(manual.copy(chapters = next, approvedAt = null))
+                _uiState.update {
+                    it.copy(
+                        activeTab = AppTab.STUDIO,
+                        studioStep = StudioStep.DRAFT,
+                        activeChapterIndex = next.lastIndex,
+                    )
+                }
+                confirmVoiceAction("NUEVO CAPÍTULO", "Capítulo agregado: $newTitle.")
+            }
+            is VoiceCommand.AppendDictation -> {
+                val manual = _uiState.value.activeManual
+                if (manual.chapters.isEmpty()) {
+                    val next = listOf(ManualChapter(title = "Notas dictadas", body = cmd.text, status = ChapterStatus.EDITED))
+                    persistActive(manual.copy(chapters = next, approvedAt = null))
+                    _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.DRAFT, activeChapterIndex = 0) }
+                    confirmVoiceAction("NOTA GUARDADA", "Anotado en un nuevo capítulo.")
+                } else {
+                    val idx = _uiState.value.activeChapterIndex.coerceIn(0, manual.chapters.lastIndex)
+                    val ch = manual.chapters[idx]
+                    val updatedBody = if (ch.body.isBlank()) cmd.text else "${ch.body.trim()}\n\n${cmd.text}"
+                    val list = manual.chapters.toMutableList()
+                    list[idx] = ch.copy(previousBody = ch.body, body = updatedBody, status = ChapterStatus.EDITED)
+                    persistActive(manual.copy(chapters = list, approvedAt = null))
+                    _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.DRAFT, activeChapterIndex = idx) }
+                    confirmVoiceAction("DICTADO AGREGADO", "Nota agregada al capítulo ${idx + 1}.")
+                }
+            }
+            is VoiceCommand.NextVerifyFlag -> {
+                val manual = _uiState.value.activeManual
+                val flagged = manual.chapters.indices.filter { manual.chapters[it].verifyFlags > 0 }
+                if (flagged.isEmpty()) {
+                    confirmVoiceAction("SIN PENDIENTES", "Excelente. No quedan datos marcados por verificar.")
+                } else {
+                    val current = _uiState.value.activeChapterIndex
+                    val target = flagged.firstOrNull { it > current } ?: flagged.first()
+                    _uiState.update {
+                        it.copy(
+                            activeTab = AppTab.STUDIO,
+                            studioStep = StudioStep.DRAFT,
+                            activeChapterIndex = target,
+                        )
+                    }
+                    val count = manual.chapters[target].verifyFlags
+                    confirmVoiceAction("VERIFICAR · CAP. ${target + 1}", "Capítulo ${target + 1} tiene $count dato(s) por verificar.")
+                }
+            }
+            is VoiceCommand.ManualSummary -> {
+                val m = _uiState.value.activeManual
+                val summary = if (m.chapters.isEmpty()) {
+                    "No hay capítulos en el manual activo todavía."
+                } else {
+                    "${m.displayTitle}: ${m.chapters.size} capítulos, ${m.totalWords} palabras, aproximadamente ${m.estimatedPages} páginas, ${m.illustratedChapters} imágenes y ${m.totalVerifyFlags} datos por verificar."
+                }
+                confirmVoiceAction("RESUMEN DEL MANUAL", summary, keepOpen = true)
+            }
+            // --- System & Navigation commands ---
+            is VoiceCommand.StopAll -> {
+                stopPipeline()
+                stopVoiceAndChat()
+                _uiState.update { it.copy(alexaModeEnabled = false) }
+                confirmVoiceAction("SISTEMAS DETENIDOS", "Sistemas detenidos, a la orden.")
+            }
+            is VoiceCommand.ToggleAlexaMode -> {
+                _uiState.update { it.copy(alexaModeEnabled = cmd.enabled) }
+                if (cmd.enabled) {
+                    confirmVoiceAction("MODO ALEXA ACTIVO", "Modo Alexa activado. Te escucho después de cada respuesta.", keepOpen = true, autoListenNext = true)
+                } else {
+                    confirmVoiceAction("MODO ALEXA APAGADO", "Modo manos libres desactivado.")
+                }
+            }
+            is VoiceCommand.ToggleTts -> {
+                repository.setTtsEnabled(cmd.enabled)
+                _uiState.update { it.copy(ttsEnabled = cmd.enabled) }
+                if (!cmd.enabled) {
+                    voice.stopAll()
+                    _uiState.update {
+                        it.copy(
+                            voiceLastCommand = "VOZ SILENCIADA",
+                            snackbarMessage = "Respuestas por voz silenciadas.",
+                        )
+                    }
+                } else {
+                    confirmVoiceAction("VOZ ACTIVADA", "Síntesis de voz en línea.")
+                }
+            }
+            is VoiceCommand.ReadStatus -> {
+                val s = _uiState.value
+                val engine = if (s.secondaryConfig.isConfigured) {
+                    "motor ${s.secondaryConfig.provider.shortLabel} en línea"
+                } else {
+                    "sin clave de IA configurada"
+                }
+                val active = s.activeManual
+                val manualDetail = if (active.chapters.isNotEmpty()) {
+                    " El manual activo tiene ${active.chapters.size} capítulos, ${active.totalWords} palabras y ${active.illustratedChapters} imágenes."
+                } else ""
+                val report = "Reporte de estado: $engine. Tienes ${s.manuals.size} manuales guardados y ${s.libraryBooks.size} documentos en la biblioteca.$manualDetail"
+                confirmVoiceAction("REPORTE DE ESTADO", report, keepOpen = true)
+            }
+            is VoiceCommand.ShowHelp -> {
+                _uiState.update { it.copy(voiceOverlayVisible = true, showVoiceHelp = true, voiceLastCommand = "ÓRDENES · ALEXA Y EDITOR") }
+                if (_uiState.value.ttsEnabled) {
+                    voice.speak("Puedes pedir la hora, batería, alarmas, temporizadores, mapas, abrir apps, o editar tus manuales diciendo corrige este capítulo, lee el capítulo, anota una nota o maquetar PDF.")
+                }
+            }
+            is VoiceCommand.ClearChat -> {
+                clearChat()
+                confirmVoiceAction("CHAT REINICIADO", "Conversación reiniciada.")
+            }
+            is VoiceCommand.OpenAiSettings -> {
+                dismissVoiceOverlay()
+                openAiEngineDialog()
+                if (_uiState.value.ttsEnabled) voice.speak("Abriendo configuración de motores de inteligencia artificial.")
+            }
+            is VoiceCommand.NavigateTab -> {
+                selectTab(cmd.tab)
+                confirmVoiceAction("MÓDULO · ${cmd.tab.label.uppercase()}", "Abriendo ${cmd.tab.label}.")
+            }
+            is VoiceCommand.OpenStudioStep -> {
+                _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = cmd.step) }
+                confirmVoiceAction("ESTUDIO · ${cmd.step.label.uppercase()}", "Pasando a ${cmd.step.label}.")
+            }
+            is VoiceCommand.GoToChapter -> {
+                val total = _uiState.value.activeManual.chapters.size
+                if (total == 0) {
+                    confirmVoiceAction("SIN CAPÍTULOS", "El manual actual todavía no tiene capítulos.")
+                } else {
+                    val safe = cmd.index.coerceIn(0, total - 1)
+                    _uiState.update {
+                        it.copy(
+                            activeTab = AppTab.STUDIO,
+                            studioStep = StudioStep.DRAFT,
+                            activeChapterIndex = safe,
+                        )
+                    }
+                    confirmVoiceAction("CAPÍTULO ${safe + 1}", "Mostrando capítulo ${safe + 1}.")
+                }
+            }
+            is VoiceCommand.StepChapter -> {
+                val total = _uiState.value.activeManual.chapters.size
+                if (total == 0) {
+                    confirmVoiceAction("SIN CAPÍTULOS", "El manual actual todavía no tiene capítulos.")
+                } else {
+                    val next = (_uiState.value.activeChapterIndex + cmd.delta).coerceIn(0, total - 1)
+                    _uiState.update {
+                        it.copy(
+                            activeTab = AppTab.STUDIO,
+                            studioStep = StudioStep.DRAFT,
+                            activeChapterIndex = next,
+                        )
+                    }
+                    confirmVoiceAction("CAPÍTULO ${next + 1}", "Pasando al capítulo ${next + 1}.")
+                }
+            }
+            is VoiceCommand.ApproveChapter -> {
+                val idx = _uiState.value.activeChapterIndex
+                val total = _uiState.value.activeManual.chapters.size
+                if (idx in 0 until total) {
+                    val ch = _uiState.value.activeManual.chapters[idx]
+                    if (ch.status != ChapterStatus.APPROVED && ch.body.isNotBlank()) {
+                        toggleChapterApproved(idx)
+                    }
+                    confirmVoiceAction("CAPÍTULO APROBADO", "Capítulo ${idx + 1} aprobado.")
+                } else {
+                    confirmVoiceAction("SIN CAPÍTULO", "No hay un capítulo activo para aprobar.")
+                }
+            }
+            is VoiceCommand.CreateManual -> {
+                startNewManual(cmd.idea)
+                if (cmd.autoStart && _uiState.value.secondaryConfig.isConfigured) {
+                    confirmVoiceAction("INICIANDO MANUAL", "A la orden. Creando e investigando el manual sobre ${cmd.idea}.")
+                    startAutonomousManual()
+                } else if (cmd.idea.isNotBlank()) {
+                    confirmVoiceAction("MANUAL CREADO", "Manual preparado sobre ${cmd.idea}. Configura tu IA o pulsa investigar para comenzar.")
+                } else {
+                    confirmVoiceAction("NUEVO MANUAL", "Abriendo el estudio para tu nuevo manual.")
+                }
+            }
+            is VoiceCommand.StartGeneration -> {
+                _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.IDEA) }
+                if (!_uiState.value.secondaryConfig.isConfigured) {
+                    openAiEngineDialog()
+                    confirmVoiceAction("FALTA CLAVE IA", "Primero configura tu clave gratis de Groq o Gemini.")
+                } else {
+                    confirmVoiceAction("GENERACIÓN ACTIVA", "Iniciando secuencia de investigación y redacción.")
+                    startAutonomousManual()
+                }
+            }
+            is VoiceCommand.GenerateChapterImages -> {
+                _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.DRAFT) }
+                confirmVoiceAction("ILUSTRANDO MANUAL", "Generando ilustraciones para los capítulos pendientes.")
+                generateAllChapterImages()
+            }
+            is VoiceCommand.GenerateCurrentImage -> {
+                val idx = _uiState.value.activeChapterIndex
+                _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.DRAFT) }
+                confirmVoiceAction("ILUSTRANDO CAPÍTULO", "Generando imagen para el capítulo ${idx + 1}.")
+                generateChapterImage(idx)
+            }
+            is VoiceCommand.BuildPdf -> {
+                if (_uiState.value.activeManual.chapters.none { it.body.isNotBlank() }) {
+                    confirmVoiceAction("BORRADOR VACÍO", "Todavía no hay capítulos redactados para maquetar el PDF.")
+                } else {
+                    _uiState.update { it.copy(activeTab = AppTab.STUDIO, studioStep = StudioStep.LAYOUT) }
+                    confirmVoiceAction("MAQUETANDO PDF", "A la orden. Compilando y maquetando tu manual en PDF.")
+                    approveAllAndTypeset()
+                }
+            }
+            is VoiceCommand.AskJarvis -> {
+                _uiState.update {
+                    it.copy(
+                        activeTab = AppTab.JARVIS,
+                        voiceOverlayVisible = false,
+                        voiceLastCommand = null,
+                    )
+                }
+                sendChatMessage(cmd.prompt)
+            }
+        }
     }
 
     fun stopVoiceAndChat() {
@@ -1182,6 +1724,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 isListening = false,
+                voiceRms = 0f,
                 chatBusy = false,
                 chatStatus = "DETENIDO",
             )

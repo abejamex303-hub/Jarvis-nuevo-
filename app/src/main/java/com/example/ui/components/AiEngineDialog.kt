@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,10 +26,14 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Visibility
@@ -55,6 +62,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -98,17 +107,20 @@ fun AiEngineDialog(
     onUpdateSkill: (String, String, String, SkillScope) -> Unit,
     onDeleteSkill: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var draft by remember(initialConfig) { mutableStateOf(initialConfig) }
     val keyCache = remember(savedKeysByFamily) {
         androidx.compose.runtime.mutableStateMapOf(
-            "DEEPSEEK" to savedKeysByFamily["DEEPSEEK"].orEmpty(),
+            "GROQ" to savedKeysByFamily["GROQ"].orEmpty(),
             "GEMINI" to savedKeysByFamily["GEMINI"].orEmpty(),
         ).apply {
             this[initialConfig.provider.family] = initialConfig.apiKey
         }
     }
     var showKey by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
 
     // Custom skill form state
     var showSkillEditor by remember { mutableStateOf(false) }
@@ -257,13 +269,33 @@ fun AiEngineDialog(
                             }
                         }
 
+                        val bothSaved = keyCache["GROQ"].orEmpty().isNotBlank() &&
+                            keyCache["GEMINI"].orEmpty().isNotBlank()
+
                         Text(
-                            text = "Elegí DeepSeek o una clave de Gemini propia (independiente de AI Studio / sin Firebase) para reiniciar el cupo desde cero. Cada proveedor guarda su clave por separado.",
+                            text = "Elegí tu motor gratuito. Groq no pide tarjeta y da 200.000 tokens gratis por día por modelo. Si cargás Groq y Gemini, JARVIS cambia solo cuando uno se llena o se satura.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
-                        // Provider model selector (DeepSeek + Gemini API propia)
+                        if (bothSaved) {
+                            Surface(
+                                shape = CutCornerShape(6.dp),
+                                color = ApprovedLime.copy(alpha = 0.12f),
+                                border = BorderStroke(0.9.dp, ApprovedLime.copy(alpha = 0.48f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "Respaldo automático activo: Groq ↔ Gemini",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ApprovedLime,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+
+                        // Provider model selector (Groq Gratis + Gemini)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -286,7 +318,7 @@ fun AiEngineDialog(
                                         selectedContainerColor = if (provider.family == "GEMINI") {
                                             ResearchCyan.copy(alpha = 0.22f)
                                         } else {
-                                            EditorialGold.copy(alpha = 0.2f)
+                                            EditorialGold.copy(alpha = 0.22f)
                                         },
                                         selectedLabelColor = if (provider.family == "GEMINI") {
                                             ResearchCyan
@@ -305,73 +337,177 @@ fun AiEngineDialog(
                             color = ResearchCyan,
                         )
 
-                        OutlinedTextField(
-                            value = draft.endpoint,
-                            onValueChange = { draft = draft.copy(endpoint = it) },
-                            label = { Text("URL HTTPS de $providerShort") },
-                            placeholder = { Text(draft.provider.defaultEndpoint) },
-                            singleLine = true,
+                        // Simple 3-step guide + 1-tap open key console
+                        Surface(
                             shape = CutCornerShape(8.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ai_endpoint_input"),
-                        )
-
-                        OutlinedTextField(
-                            value = draft.model,
-                            onValueChange = { draft = draft.copy(model = it) },
-                            label = { Text("Modelo de $providerShort") },
-                            placeholder = { Text(draft.provider.defaultModel) },
-                            singleLine = true,
-                            shape = CutCornerShape(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ai_model_input"),
-                        )
-
-                        OutlinedTextField(
-                            value = draft.apiKey,
-                            onValueChange = {
-                                draft = draft.copy(apiKey = it)
-                                keyCache[draft.provider.family] = it
-                            },
-                            label = { Text(draft.provider.keyLabel) },
-                            placeholder = { Text(draft.provider.keyHint) },
-                            singleLine = true,
-                            shape = CutCornerShape(8.dp),
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Key,
-                                    contentDescription = null,
-                                    tint = EditorialGold,
-                                    modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.65f),
+                            border = BorderStroke(0.9.dp, GlassTopHighlight),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (draft.provider.family == "GROQ") {
+                                        "1. Tocá el botón y entrá con Google (sin tarjeta).\n2. Tocá «Create API Key» y copiá la clave (gsk_...).\n3. Volvé y tocá «PEGAR» acá abajo."
+                                    } else {
+                                        "1. Tocá el botón y entrá con Google.\n2. Creá una clave nueva (AIza...) y copiala.\n3. Volvé y tocá «PEGAR» acá abajo."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
-                            },
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = { showKey = !showKey },
-                                    modifier = Modifier.testTag("ai_toggle_key_visibility"),
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(draft.provider.consoleUrl)),
+                                            )
+                                        }
+                                    },
+                                    shape = CutCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, EditorialGold.copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("ai_get_key_button"),
                                 ) {
                                     Icon(
-                                        imageVector = if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = if (showKey) "Ocultar clave" else "Mostrar clave",
+                                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                        contentDescription = null,
+                                        tint = EditorialGold,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (draft.provider.family == "GROQ") {
+                                            "OBTENER CLAVE GRATIS DE GROQ"
+                                        } else {
+                                            "OBTENER CLAVE DE GEMINI"
+                                        },
+                                        color = EditorialGold,
+                                        style = MaterialTheme.typography.labelLarge,
                                     )
                                 }
-                            },
-                            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = draft.apiKey,
+                                onValueChange = {
+                                    draft = draft.copy(apiKey = it)
+                                    keyCache[draft.provider.family] = it
+                                },
+                                label = { Text(draft.provider.keyLabel) },
+                                placeholder = { Text(draft.provider.keyHint) },
+                                singleLine = true,
+                                shape = CutCornerShape(8.dp),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Key,
+                                        contentDescription = null,
+                                        tint = EditorialGold,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                trailingIcon = {
+                                    IconButton(
+                                        onClick = { showKey = !showKey },
+                                        modifier = Modifier.testTag("ai_toggle_key_visibility"),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                            contentDescription = if (showKey) "Ocultar clave" else "Mostrar clave",
+                                        )
+                                    }
+                                },
+                                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ai_key_input"),
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                                    if (pasted.isNotBlank()) {
+                                        draft = draft.copy(apiKey = pasted)
+                                        keyCache[draft.provider.family] = pasted
+                                    }
+                                },
+                                shape = CutCornerShape(8.dp),
+                                border = BorderStroke(1.dp, ResearchCyan.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .height(52.dp)
+                                    .testTag("ai_paste_key_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPaste,
+                                    contentDescription = "Pegar clave",
+                                    tint = ResearchCyan,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        // Expandable advanced endpoint / model overrides for power users
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("ai_key_input"),
-                        )
+                                .height(48.dp)
+                                .clip(CutCornerShape(6.dp))
+                                .clickable { showAdvanced = !showAdvanced }
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Ajustes avanzados (URL y modelo)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Icon(
+                                imageVector = if (showAdvanced) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = if (showAdvanced) "Ocultar ajustes avanzados" else "Mostrar ajustes avanzados",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        AnimatedVisibility(visible = showAdvanced) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = draft.endpoint,
+                                    onValueChange = { draft = draft.copy(endpoint = it) },
+                                    label = { Text("URL HTTPS de $providerShort") },
+                                    placeholder = { Text(draft.provider.defaultEndpoint) },
+                                    singleLine = true,
+                                    shape = CutCornerShape(8.dp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_endpoint_input"),
+                                )
+                                OutlinedTextField(
+                                    value = draft.model,
+                                    onValueChange = { draft = draft.copy(model = it) },
+                                    label = { Text("Modelo de $providerShort") },
+                                    placeholder = { Text(draft.provider.defaultModel) },
+                                    singleLine = true,
+                                    shape = CutCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_model_input"),
+                                )
+                            }
+                        }
 
                         Text(
-                            text = if (draft.provider.family == "GEMINI") {
-                                "Para tener cupo nuevo desde cero, creá una clave en otro proyecto o cuenta desde aistudio.google.com/apikey. Se guarda solo en este teléfono."
-                            } else {
-                                "Tu clave de DeepSeek se guarda únicamente de forma local en este dispositivo."
-                            },
+                            text = "Tu clave se guarda únicamente en este teléfono. Nunca se sube a ningún servidor externo.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

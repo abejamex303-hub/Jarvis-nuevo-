@@ -29,15 +29,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -68,7 +59,10 @@ import com.example.core.AppTab
 import com.example.core.BookText
 import com.example.ui.JarvisViewModel
 import com.example.ui.components.AiEngineDialog
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.AmbientEditorialBackdrop
+import com.example.ui.components.VoiceCommandOverlay
+import com.example.ui.components.VoiceOrbFab
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JarvisChatScreen
 import com.example.ui.screens.LibraryScreen
@@ -117,6 +111,12 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri ->
         if (uri != null) vm.savePdfToUri(uri)
+    }
+
+    val saveMarkdownLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown"),
+    ) { uri ->
+        if (uri != null) vm.saveMarkdownToUri(uri)
     }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
@@ -190,7 +190,7 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                 ) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         if (useRail) {
-                            NavigationRail(containerColor = Color(0xEB0D0917)) {
+                            NavigationRail(containerColor = Color(0xEB071014)) {
                                 AppTab.entries.forEach { tab ->
                                     val selected = state.activeTab == tab
                                     NavigationRailItem(
@@ -245,10 +245,16 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                     onUpdateChapter = { i, t, b -> vm.updateChapterContent(i, t, b) },
                                     onAddChapter = { vm.addEmptyChapter() },
                                     onDeleteChapter = { vm.deleteChapter(it) },
+                                    onMoveChapter = { idx, delta -> vm.moveChapter(idx, delta) },
+                                    onCopiedNotice = { vm.showMessage(it) },
                                     onToggleApproveChapter = { vm.toggleChapterApproved(it) },
                                     onEnhanceChapter = { i, m -> vm.enhanceChapter(i, m) },
                                     onRegenerateChapter = { vm.regenerateChapter(it) },
                                     onUndoChapter = { vm.undoChapterEdit(it) },
+                                    onSelectImageStyle = { vm.selectImageStyle(it) },
+                                    onGenerateChapterImage = { vm.generateChapterImage(it) },
+                                    onGenerateAllChapterImages = { vm.generateAllChapterImages() },
+                                    onRemoveChapterImage = { vm.removeChapterImage(it) },
                                     onAddSource = { t, u -> vm.addSource(t, u) },
                                     onOpenUrl = openExternalUrl,
                                     onRemoveSource = { vm.removeSource(it) },
@@ -262,6 +268,10 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                         savePdfLauncher.launch(fileName)
                                     },
                                     onSharePdf = sharePdf,
+                                    onSaveMarkdown = {
+                                        val fileName = "JARVIS_${BookText.safeName(state.activeManual.displayTitle)}.md"
+                                        saveMarkdownLauncher.launch(fileName)
+                                    },
                                 )
                                 AppTab.JARVIS -> JarvisChatScreen(
                                     messages = state.chatMessages,
@@ -315,6 +325,53 @@ private fun JarvisApp(vm: JarvisViewModel = viewModel()) {
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
+
+                    // Global Iron Man voice command orb (available on every tab except when HUD is open)
+                    if (!state.voiceOverlayVisible && state.activeTab != AppTab.JARVIS) {
+                        VoiceOrbFab(
+                            isListening = state.isListening,
+                            voiceRms = state.voiceRms,
+                            onClick = {
+                                if (state.isListening) vm.stopVoiceAndChat()
+                                else requestVoice()
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .padding(
+                                    end = 18.dp,
+                                    bottom = if (useRail) 20.dp else 86.dp,
+                                ),
+                        )
+                    }
+
+                    // Floating Iron Man alien voice command HUD
+                    VoiceCommandOverlay(
+                        visible = state.voiceOverlayVisible,
+                        isListening = state.isListening,
+                        alexaModeEnabled = state.alexaModeEnabled,
+                        voiceRms = state.voiceRms,
+                        partialText = state.voicePartialText,
+                        lastCommandBadge = state.voiceLastCommand,
+                        showHelp = state.showVoiceHelp,
+                        onStartListening = requestVoice,
+                        onStopListening = { vm.stopVoiceAndChat() },
+                        onToggleAlexaMode = { vm.toggleAlexaMode() },
+                        onRunQuickCommand = { vm.executeQuickVoiceCommand(it) },
+                        onToggleHelp = {
+                            if (state.showVoiceHelp) vm.startVoiceListening()
+                            else vm.openVoiceHelp()
+                        },
+                        onDismiss = { vm.dismissVoiceOverlay() },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                bottom = if (useRail) 16.dp else 84.dp,
+                            ),
+                    )
                     if (state.showAiEngineDialog) {
                         AiEngineDialog(
                             initialConfig = state.secondaryConfig,
@@ -350,16 +407,16 @@ private fun FloatingGlassNavBar(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .shadow(22.dp, shape, spotColor = EditorialGold.copy(alpha = 0.45f))
+            .shadow(22.dp, shape, spotColor = EditorialGold.copy(alpha = 0.50f))
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF21B132E), Color(0xFA090611)),
+                    listOf(Color(0xF20D2028), Color(0xFA040B0E)),
                 ),
             )
             .border(
                 width = 1.1.dp,
-                brush = Brush.verticalGradient(listOf(GlassTopHighlight, EditorialGold.copy(alpha = 0.4f), GlassBottomFade)),
+                brush = Brush.verticalGradient(listOf(GlassTopHighlight, EditorialGold.copy(alpha = 0.55f), GlassBottomFade)),
                 shape = shape,
             )
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -418,15 +475,15 @@ private fun FloatingGlassNavBar(
 @Composable
 private fun TabIcon(tab: AppTab, selected: Boolean, tint: Color = EditorialGold) {
     val icon = when (tab) {
-        AppTab.MANUALS -> if (selected) Icons.Filled.Description else Icons.Outlined.Description
-        AppTab.STUDIO -> if (selected) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome
-        AppTab.JARVIS -> if (selected) Icons.Filled.Psychology else Icons.Outlined.Psychology
-        AppTab.LIBRARY -> if (selected) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook
+        AppTab.MANUALS -> if (selected) AlienIcons.DatapadFilled else AlienIcons.Datapad
+        AppTab.STUDIO -> if (selected) AlienIcons.ReactorFilled else AlienIcons.Reactor
+        AppTab.JARVIS -> if (selected) AlienIcons.OculusFilled else AlienIcons.Oculus
+        AppTab.LIBRARY -> if (selected) AlienIcons.ArchiveFilled else AlienIcons.Archive
     }
     Icon(
         imageVector = icon,
         contentDescription = tab.label,
         tint = tint,
-        modifier = Modifier.size(21.dp),
+        modifier = Modifier.size(22.dp),
     )
 }

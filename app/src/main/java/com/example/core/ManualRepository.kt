@@ -37,7 +37,18 @@ class ManualRepository(context: Context) {
 
     fun deleteManual(manualId: String) {
         val file = File(manualsDir, "${BookText.safeName(manualId)}.json")
-        if (file.exists()) file.delete()
+        if (file.exists()) {
+            runCatching {
+                val decoded = decodeManual(JSONObject(file.readText()))
+                decoded.chapters.forEach { ch ->
+                    ch.imagePath?.let { path ->
+                        val imgFile = File(path)
+                        if (imgFile.exists()) imgFile.delete()
+                    }
+                }
+            }
+            file.delete()
+        }
     }
 
     fun duplicateManual(manual: ManualProject): ManualProject {
@@ -47,8 +58,20 @@ class ManualRepository(context: Context) {
             approvedAt = null,
             lastUpdatedAt = System.currentTimeMillis(),
             chapters = manual.chapters.map {
+                val newId = UUID.randomUUID().toString()
+                val copiedImage = it.imagePath?.let { srcPath ->
+                    runCatching {
+                        val src = File(srcPath)
+                        if (src.exists()) {
+                            val dst = File(src.parentFile, "${BookText.safeName(newId)}.jpg")
+                            src.copyTo(dst, overwrite = true)
+                            dst.absolutePath
+                        } else null
+                    }.getOrNull()
+                }
                 it.copy(
-                    id = UUID.randomUUID().toString(),
+                    id = newId,
+                    imagePath = copiedImage,
                     status = if (it.body.isNotBlank()) ChapterStatus.DRAFTED else ChapterStatus.EMPTY,
                 )
             },
@@ -101,7 +124,8 @@ class ManualRepository(context: Context) {
                     .put("objective", ch.objective)
                     .put("body", ch.body)
                     .put("previousBody", ch.previousBody ?: JSONObject.NULL)
-                    .put("status", ch.status.name),
+                    .put("status", ch.status.name)
+                    .put("imagePath", ch.imagePath ?: JSONObject.NULL),
             )
         }
         val sourcesArr = JSONArray()
@@ -122,6 +146,7 @@ class ManualRepository(context: Context) {
             .put("includeCallouts", m.layout.includeCallouts)
             .put("includeSources", m.layout.includeSources)
             .put("includeEditorialSummary", m.layout.includeEditorialSummary)
+            .put("includeChapterImages", m.layout.includeChapterImages)
 
         return JSONObject()
             .put("id", m.id)
@@ -147,6 +172,8 @@ class ManualRepository(context: Context) {
         val chapters = (0 until chArr.length()).map { i ->
             val c = chArr.getJSONObject(i)
             val prevRaw = if (c.isNull("previousBody")) null else c.optString("previousBody", null)
+            val imgRaw = if (c.isNull("imagePath")) null else c.optString("imagePath", null)
+                ?.takeIf { it.isNotBlank() && File(it).exists() }
             ManualChapter(
                 id = c.optString("id", UUID.randomUUID().toString()),
                 title = c.optString("title"),
@@ -155,6 +182,7 @@ class ManualRepository(context: Context) {
                 previousBody = prevRaw,
                 status = runCatching { ChapterStatus.valueOf(c.optString("status")) }
                     .getOrDefault(ChapterStatus.EMPTY),
+                imagePath = imgRaw,
             )
         }
         val srcArr = obj.optJSONArray("sources") ?: JSONArray()
@@ -178,6 +206,7 @@ class ManualRepository(context: Context) {
             includeCallouts = lo.optBoolean("includeCallouts", true),
             includeSources = lo.optBoolean("includeSources", true),
             includeEditorialSummary = lo.optBoolean("includeEditorialSummary", true),
+            includeChapterImages = lo.optBoolean("includeChapterImages", true),
         )
         return ManualProject(
             id = obj.optString("id", UUID.randomUUID().toString()),

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,13 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.OpenInBrowser
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,14 +54,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
+import com.example.core.ChapterImageStyle
 import com.example.core.ChapterStatus
 import com.example.core.EnhanceMode
 import com.example.core.ManualProject
+import java.io.File
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.ApprovalPill
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.FormattedManualPreview
@@ -86,10 +92,19 @@ fun StudioDraftTab(
     manual: ManualProject,
     activeChapterIndex: Int,
     chapterBusyId: String?,
+    chapterImageBusyId: String? = null,
+    batchImagesBusy: Boolean = false,
+    selectedImageStyle: ChapterImageStyle = ChapterImageStyle.EDITORIAL,
+    onSelectImageStyle: (ChapterImageStyle) -> Unit = {},
+    onGenerateChapterImage: (Int) -> Unit = {},
+    onGenerateAllChapterImages: () -> Unit = {},
+    onRemoveChapterImage: (Int) -> Unit = {},
     onSelectChapter: (Int) -> Unit,
     onUpdateChapter: (Int, String, String) -> Unit,
     onAddChapter: () -> Unit,
     onDeleteChapter: (Int) -> Unit,
+    onMoveChapter: (Int, Int) -> Unit = { _, _ -> },
+    onCopiedNotice: (String) -> Unit = {},
     onToggleApproveChapter: (Int) -> Unit,
     onEnhanceChapter: (Int, EnhanceMode) -> Unit,
     onRegenerateChapter: (Int) -> Unit,
@@ -100,6 +115,7 @@ fun StudioDraftTab(
     onApproveAllAndTypeset: () -> Unit,
     onGoToIdea: () -> Unit,
 ) {
+    val clipboard = LocalClipboardManager.current
     if (manual.chapters.isEmpty()) {
         Box(
             modifier = Modifier
@@ -211,6 +227,11 @@ fun StudioDraftTab(
                             containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        StatusBadge(
+                            text = "${manual.illustratedChapters}/${manual.chapters.size} IMÁGENES",
+                            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                            contentColor = if (manual.illustratedChapters == manual.chapters.size) ApprovedLime else EditorialGold,
+                        )
                         if (manual.totalVerifyFlags > 0) {
                             StatusBadge(
                                 text = "${manual.totalVerifyFlags} [VERIFICAR]",
@@ -219,15 +240,93 @@ fun StudioDraftTab(
                             )
                         }
                     }
+                    val missingImages = manual.chapters.count { !it.hasImage }
+                    OutlinedButton(
+                        onClick = onGenerateAllChapterImages,
+                        enabled = !batchImagesBusy && chapterImageBusyId == null && missingImages > 0,
+                        border = BorderStroke(1.dp, EditorialGold.copy(alpha = if (missingImages > 0) 0.7f else 0.25f)),
+                        shape = CutCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("generate_all_chapter_images_button"),
+                    ) {
+                        if (batchImagesBusy) {
+                            CircularProgressIndicator(
+                                color = EditorialGold,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = AlienIcons.HoloImage,
+                                contentDescription = null,
+                                tint = if (missingImages > 0) EditorialGold else ApprovedLime,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                batchImagesBusy -> "GENERANDO ILUSTRACIONES..."
+                                missingImages > 0 -> "ILUSTRAR CAPÍTULOS ($missingImages PEND. · GRATIS)"
+                                else -> "TODOS LOS CAPÍTULOS ILUSTRADOS"
+                            },
+                            color = if (missingImages > 0) EditorialGold else ApprovedLime,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                     GradientPrimaryButton(
                         text = "APROBAR Y MAQUETAR MANUAL",
-                        icon = Icons.Outlined.PictureAsPdf,
+                        icon = AlienIcons.HoloScroll,
                         enabled = manual.chapters.any { it.body.isNotBlank() },
                         colors = listOf(Color(0xFF6EF5C8), ApprovedLime, Color(0xFF159E70)),
                         contentColor = Color(0xFF021A12),
                         onClick = onApproveAllAndTypeset,
                         modifier = Modifier.testTag("approve_and_typeset_button"),
                     )
+                }
+            }
+        }
+
+        // [VERIFICAR] jump scanner banner
+        if (manual.totalVerifyFlags > 0) {
+            item {
+                val flaggedIndices = manual.chapters.indices.filter { manual.chapters[it].verifyFlags > 0 }
+                val nextFlagged = flaggedIndices.firstOrNull { it > safeIndex } ?: flaggedIndices.firstOrNull() ?: safeIndex
+                Surface(
+                    shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 3.dp, bottomStart = 3.dp),
+                    color = VerifyAmberContainer,
+                    border = BorderStroke(1.dp, VerifyAmber.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectChapter(nextFlagged) }
+                        .testTag("jump_verify_banner"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = AlienIcons.AlertPrism,
+                            contentDescription = null,
+                            tint = VerifyAmber,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "${manual.totalVerifyFlags} dato(s) [VERIFICAR] en ${flaggedIndices.size} cap(s). Toca para ir al Cap. ${nextFlagged + 1}.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VerifyAmber,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = AlienIcons.VectorForward,
+                            contentDescription = null,
+                            tint = VerifyAmber,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }
@@ -256,7 +355,7 @@ fun StudioDraftTab(
                         leadingIcon = {
                             if (ch.status == ChapterStatus.APPROVED) {
                                 Icon(
-                                    imageVector = Icons.Outlined.CheckCircle,
+                                    imageVector = AlienIcons.SealCheck,
                                     contentDescription = null,
                                     tint = ApprovedLime,
                                     modifier = Modifier.size(16.dp),
@@ -306,6 +405,48 @@ fun StudioDraftTab(
                             modifier = Modifier.weight(1f),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (manual.chapters.size > 1) {
+                                IconButton(
+                                    onClick = { onMoveChapter(safeIndex, -1) },
+                                    enabled = safeIndex > 0,
+                                    modifier = Modifier.testTag("move_chapter_up_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = AlienIcons.VectorUp,
+                                        contentDescription = "Subir capítulo",
+                                        tint = if (safeIndex > 0) ResearchCyan else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onMoveChapter(safeIndex, 1) },
+                                    enabled = safeIndex < manual.chapters.lastIndex,
+                                    modifier = Modifier.testTag("move_chapter_down_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = AlienIcons.VectorDown,
+                                        contentDescription = "Bajar capítulo",
+                                        tint = if (safeIndex < manual.chapters.lastIndex) ResearchCyan else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            if (chapter.body.isNotBlank()) {
+                                IconButton(
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString("${chapter.title}\n\n${chapter.body}"))
+                                        onCopiedNotice("Capítulo ${safeIndex + 1} copiado al portapapeles.")
+                                    },
+                                    modifier = Modifier.testTag("copy_chapter_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = AlienIcons.Clone,
+                                        contentDescription = "Copiar capítulo",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                             if (chapter.previousBody != null) {
                                 IconButton(onClick = { onUndoChapter(safeIndex) }) {
                                     Icon(
@@ -327,7 +468,7 @@ fun StudioDraftTab(
                             if (manual.chapters.size > 1) {
                                 IconButton(onClick = { onDeleteChapter(safeIndex) }) {
                                     Icon(
-                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        imageVector = AlienIcons.Purge,
                                         contentDescription = "Borrar capítulo",
                                         tint = OverlordCrimson,
                                         modifier = Modifier.size(20.dp),
@@ -377,6 +518,140 @@ fun StudioDraftTab(
                                 )
                             }
                         }
+
+                        // Chapter Illustration Generator & Preview (free, zero API key required)
+                        val isImageBusy = chapterImageBusyId == chapter.id
+                        val imgFile = chapter.imagePath?.let { File(it) }?.takeIf { it.exists() }
+                        val context = LocalContext.current
+                        Surface(
+                            shape = CutCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                            border = BorderStroke(0.9.dp, if (imgFile != null) EditorialGold.copy(alpha = 0.6f) else SurfaceOutline),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "ILUSTRACIÓN DEL CAPÍTULO (GRATIS)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EditorialGold,
+                                    )
+                                    if (imgFile != null && !isImageBusy) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = { onGenerateChapterImage(safeIndex) },
+                                                modifier = Modifier.testTag("regenerate_chapter_image_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Refresh,
+                                                    contentDescription = "Regenerar imagen",
+                                                    tint = ResearchCyan,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { onRemoveChapterImage(safeIndex) },
+                                                modifier = Modifier.testTag("delete_chapter_image_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = AlienIcons.Purge,
+                                                    contentDescription = "Eliminar imagen",
+                                                    tint = OverlordCrimson,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (imgFile != null) {
+                                    val stamp = imgFile.lastModified()
+                                    val request = remember(imgFile.absolutePath, stamp) {
+                                        ImageRequest.Builder(context)
+                                            .data(imgFile)
+                                            .memoryCacheKey("${imgFile.absolutePath}_$stamp")
+                                            .diskCacheKey("${imgFile.absolutePath}_$stamp")
+                                            .build()
+                                    }
+                                    AsyncImage(
+                                        model = request,
+                                        contentDescription = "Ilustración del capítulo ${safeIndex + 1}",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(16f / 9f)
+                                            .clip(CutCornerShape(6.dp)),
+                                    )
+                                }
+                                if (isImageBusy) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = EditorialGold,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "Creando ilustración con motor gratis...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = EditorialGold,
+                                        )
+                                    }
+                                } else {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        ChapterImageStyle.entries.forEach { st ->
+                                            FilterChip(
+                                                selected = selectedImageStyle == st,
+                                                onClick = { onSelectImageStyle(st) },
+                                                label = { Text(st.label, style = MaterialTheme.typography.labelSmall) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = EditorialGold.copy(alpha = 0.22f),
+                                                    selectedLabelColor = EditorialGold,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    if (imgFile == null) {
+                                        OutlinedButton(
+                                            onClick = { onGenerateChapterImage(safeIndex) },
+                                            enabled = !batchImagesBusy && chapterImageBusyId == null,
+                                            border = BorderStroke(1.dp, EditorialGold.copy(alpha = 0.7f)),
+                                            shape = CutCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("generate_chapter_image_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = AlienIcons.HoloImage,
+                                                contentDescription = null,
+                                                tint = EditorialGold,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = "GENERAR IMAGEN DEL CAPÍTULO",
+                                                color = EditorialGold,
+                                                style = MaterialTheme.typography.labelMedium,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (isBusy) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -465,7 +740,7 @@ fun StudioDraftTab(
                             .height(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
+                            imageVector = AlienIcons.SealCheck,
                             contentDescription = stringResource(R.string.cd_approve_chapter),
                             modifier = Modifier.size(18.dp),
                         )
@@ -509,7 +784,7 @@ fun StudioDraftTab(
                                 .weight(1f)
                                 .height(48.dp),
                         ) {
-                            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(AlienIcons.Scanner, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Scholar", style = MaterialTheme.typography.labelMedium)
                         }
@@ -574,7 +849,7 @@ fun StudioDraftTab(
                                 }
                                 IconButton(onClick = { onRemoveSource(src.id) }) {
                                     Icon(
-                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        imageVector = AlienIcons.Purge,
                                         contentDescription = stringResource(R.string.cd_delete_source),
                                         tint = OverlordCrimson,
                                         modifier = Modifier.size(18.dp),

@@ -18,11 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +41,7 @@ import com.example.core.ManualProject
 import com.example.core.ManualTone
 import com.example.core.PipelinePhase
 import com.example.core.PipelineState
+import com.example.ui.components.AlienIcons
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.GradientPrimaryButton
 import com.example.ui.components.OjoVigilante
@@ -171,7 +167,7 @@ fun StudioIdeaTab(
                                     .testTag("stop_pipeline_button"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.StopCircle,
+                                    imageVector = AlienIcons.HaltCore,
                                     contentDescription = null,
                                     tint = OverlordCrimson,
                                     modifier = Modifier.size(18.dp),
@@ -194,14 +190,14 @@ fun StudioIdeaTab(
                                     .testTag("studio_open_ai_settings_button"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Tune,
+                                    imageVector = AlienIcons.Calibration,
                                     contentDescription = null,
                                     tint = ResearchCyan,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "CONFIGURAR IA (DEEPSEEK / GEMINI)",
+                                    text = "CONFIGURAR IA (GROQ GRATIS / GEMINI)",
                                     color = ResearchCyan,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
@@ -350,7 +346,7 @@ fun StudioIdeaTab(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                imageVector = AlienIcons.Archive,
                                 contentDescription = null,
                                 tint = ResearchCyan,
                                 modifier = Modifier.size(20.dp),
@@ -388,7 +384,7 @@ fun StudioIdeaTab(
                         pendingDrafts > 0 -> "RETOMAR GENERACIÓN ($pendingDrafts PEND.)"
                         else -> "REVISAR Y COMPLETAR MANUAL"
                     },
-                    icon = Icons.Outlined.AutoAwesome,
+                    icon = AlienIcons.ReactorFilled,
                     enabled = !pipeline.isRunning && (manual.idea.isNotBlank() || manual.chapters.isNotEmpty()),
                     onClick = onStartAutonomous,
                     modifier = Modifier.testTag("start_autonomous_button"),
