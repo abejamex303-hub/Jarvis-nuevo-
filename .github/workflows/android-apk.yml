@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Descomprimir el proyecto
+        run: unzip -o -q JARVIS-4_0-docx.zip
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,7 +32,6 @@ jobs:
           F=$(find . -name settings.gradle.kts | head -n 1)
           if [ -z "$F" ]; then
             echo "::error::No hay settings.gradle.kts"
-            find . -maxdepth 3 -not -path './.git*'
             exit 1
           fi
           echo "APP_DIR=$(dirname "$F")" >> "$GITHUB_ENV"
