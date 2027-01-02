@@ -1,39 +1,23 @@
-name: Compilar APK JARVIS
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main, master]
-
-jobs:
-  apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Instalar SDK de Android
+      - name: Buscar el proyecto
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          F=$(find . -name settings.gradle.kts | head -n 1)
+          if [ -z "$F" ]; then
+            echo "::error::No hay settings.gradle.kts. Archivos del repo:"
+            find . -maxdepth 3 -not -path './.git*'
+            exit 1
+          fi
+          echo "APP_DIR=$(dirname "$F")" >> "$GITHUB_ENV"
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
-
-      - name: Crear clave de prueba
+      - name: Compilar
         run: |
+          cd "$APP_DIR"
           [ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore \
             -storepass android -keypass android -alias androiddebugkey \
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Debug"
-
-      - run: gradle --no-daemon :app:assembleDebug
+          gradle --no-daemon :app:assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
           name: JARVIS-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
