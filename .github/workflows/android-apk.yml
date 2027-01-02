@@ -1,8 +1,34 @@
+name: Compilar APK JARVIS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Instalar SDK de Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
       - name: Buscar el proyecto
         run: |
           F=$(find . -name settings.gradle.kts | head -n 1)
           if [ -z "$F" ]; then
-            echo "::error::No hay settings.gradle.kts. Archivos del repo:"
+            echo "::error::No hay settings.gradle.kts"
             find . -maxdepth 3 -not -path './.git*'
             exit 1
           fi
